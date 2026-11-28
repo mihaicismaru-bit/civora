@@ -202,8 +202,10 @@ def pending_resolution_task(source_id):
     if status == "RESOLVED_NON_MATERIAL_CHANGE":
         return ("NONE", None) if reviewed_baseline_hash(source_id) else ("INVALID", None)
     if status == "RESOLVED_REVERTED_TO_BASELINE":
-        return ("NONE", None) if (task.get("material_fact_autoupdate_allowed") is False and
-            task.get("material_fact_action") == "NONE" and task.get("publish_authorized") is False) else ("INVALID", None)
+        # Legacy auto-closure has no independently reviewed raw receipt.
+        # Even well-formed matching digests cannot establish an accepted baseline.
+        # Preserve the task and require explicit non-material reconciliation.
+        return "INVALID", None
     if status != "OPEN" or task.get("material_fact_autoupdate_allowed") is not False:
         return "INVALID", None
     previous = task.get("previous_semantic_sha256") or task.get("baseline_semantic_sha256")
@@ -307,40 +309,8 @@ def write_resolution_task(src, old_hash, new_hash, observed_at):
 
 
 def close_reverted_resolution_task(src, baseline_hash, observed_hash, observed_at):
-    """Close only a stale OPEN task whose candidate reverted exactly to baseline.
-
-    This changes no material fact. It preserves the candidate hash as audit
-    evidence and records that publication remained fail-closed.
-    """
-    if not baseline_hash or observed_hash != baseline_hash:
-        return False
-    p = TASK_DIR / f"{src['id']}.json"
-    if not p.exists():
-        return False
-    try:
-        task = json.loads(p.read_text(encoding="utf-8"))
-    except Exception:
-        return False
-    if task.get("status") != "OPEN":
-        return False
-
-    previous = task.get("previous_semantic_sha256") or task.get("baseline_semantic_sha256")
-    candidate = task.get("current_semantic_sha256") or task.get("candidate_semantic_sha256")
-    if previous != baseline_hash or not candidate or candidate == baseline_hash:
-        return False
-
-    task["status"] = "RESOLVED_REVERTED_TO_BASELINE"
-    task["resolved_at"] = observed_at
-    task["resolution_reason"] = (
-        "Observed semantic hash returned exactly to the recorded canonical baseline; "
-        "no material fact update was authorized."
-    )
-    task["material_fact_autoupdate_allowed"] = False
-    task["automatic_material_fact_update_allowed"] = False
-    task["material_fact_action"] = "NONE"
-    task["publish_authorized"] = False
-    p.write_text(json.dumps(task, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return True
+    """Legacy compatibility: a matching digest never authorizes task closure."""
+    return False
 
 
 def main():
