@@ -124,6 +124,28 @@ with tempfile.TemporaryDirectory() as td:
             task_path.write_text(json.dumps({**task, **patch}), encoding="utf-8")
             assert module.pending_resolution_task(source["id"]) == ("INVALID", None)
 
+        # A legacy automatic reversion is not a reviewed raw receipt, even
+        # when its digests and flags appear consistent.
+        legacy = {**task, "status": "RESOLVED_REVERTED_TO_BASELINE",
+                  "material_fact_action": "NONE", "publish_authorized": False,
+                  "automatic_material_fact_update_allowed": False}
+        for patch in ({}, {"previous_semantic_sha256": None},
+                      {"previous_semantic_sha256": "bad"},
+                      {"baseline_semantic_sha256": b},
+                      {"automatic_material_fact_update_allowed": True}):
+            task_path.write_text(json.dumps({**legacy, **patch}), encoding="utf-8")
+            legacy_bytes = task_path.read_bytes()
+            assert module.pending_resolution_task(source["id"]) == ("INVALID", None)
+            for row in (observe(a), observe(c), observe(None, error=True)):
+                assert row["resolution_task_required"] and row["publish_material_fact_update"] is False
+                assert row["resolution_task_state"] == "INVALID"
+            assert task_path.read_bytes() == legacy_bytes
+
+        # The obsolete writer must not create another unreviewed closure.
+        task_path.write_bytes(snapshot)
+        assert module.close_reverted_resolution_task(source, a, a, module.utc_now()) is False
+        assert task_path.read_bytes() == snapshot
+
         # Explicitly reviewed exact non-material acceptance is the existing release gate.
         task.update(status="RESOLVED_NON_MATERIAL_CHANGE", resolved_semantic_sha256=c,
                     material_fact_action="NONE", publish_authorized=False)
