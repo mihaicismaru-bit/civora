@@ -1,56 +1,61 @@
 {
   "schema_version": "1.0",
   "checkpoint": "PARTENER-EU-CIVORA-P10-0020",
-  "observed_at": "2026-11-28T15:50:07Z",
-  "validation_run_started": "2026-11-28T15:49:57Z",
+  "observed_at": "2026-11-28T21:02:01Z",
+  "validation_run_started": "2026-11-28T21:01:54Z",
   "integrity": {
     "latest_history_equal": true,
-    "latest_sha256": "62c5aff650c563c968253fed4d2af610effef844153e9b5b7707e0e0f2c726c8",
-    "history_sha256": "62c5aff650c563c968253fed4d2af610effef844153e9b5b7707e0e0f2c726c8",
-    "history_path": "validation/history/20261128T154957Z.json",
+    "latest_sha256": "150c450ebef9beac7da8f014cd694b33ca8487c5d5cd131bdbb81177085996f1",
+    "history_sha256": "150c450ebef9beac7da8f014cd694b33ca8487c5d5cd131bdbb81177085996f1",
+    "history_path": "validation/history/20261128T210154Z.json",
     "source_state_checkpoint_equal": true,
-    "source_state_sha256": "bac26440dfcdb279571fd2f0b4f83be7a5c1f777d19aeb9fca4563ac2ec9825b",
-    "checkpoint_sha256": "bac26440dfcdb279571fd2f0b4f83be7a5c1f777d19aeb9fca4563ac2ec9825b",
+    "source_state_sha256": "e024b29a12e292b3050d3da13fad1480c0f1880ae8c548ee76c1c96a17f9043b",
+    "checkpoint_sha256": "e024b29a12e292b3050d3da13fad1480c0f1880ae8c548ee76c1c96a17f9043b",
     "frontend_regression_pass": true,
     "frontend_pass": 10,
     "frontend_total": 10,
     "recovery_state_integrity": "PASS"
   },
   "source_registry": {
-    "observed_at": "2026-11-28T12:53:48.147764Z",
-    "age_seconds": 10579,
+    "observed_at": "2026-11-28T20:52:33.570186Z",
+    "age_seconds": 567,
     "stale_after_seconds": 28800,
     "stale": false,
     "health": "DEGRADED",
     "summary": {
       "total": 60,
-      "pass": 36,
-      "degraded": 8,
+      "pass": 43,
+      "degraded": 1,
       "fail": 16,
       "quarantined": 17,
-      "low_information": 8,
-      "resolution_tasks_required": 1
+      "low_information": 1,
+      "resolution_tasks_required": 6
     },
     "tier_counts": {
       "T1": {
         "total": 44,
-        "pass": 30,
-        "degraded": 3,
+        "pass": 32,
+        "degraded": 1,
         "fail": 11,
         "quarantined": 12,
-        "hash_changes": 2
+        "hash_changes": 1
       },
       "T1B": {
         "total": 13,
-        "pass": 5,
-        "degraded": 5,
+        "pass": 10,
+        "degraded": 0,
         "fail": 3,
         "quarantined": 3,
-        "hash_changes": 0
+        "hash_changes": 5
       }
     },
     "changed_source_ids": [
-      "SRC-MYSMIS-CALLS"
+      "SRC-OIRVEST-PEO-GUIDES",
+      "SRC-OIRVEST-PEO-MANUALS",
+      "SRC-OIRVEST-PEO",
+      "SRC-OIRCENTRU-PEO",
+      "SRC-OIRNE-PEO",
+      "SRC-INTERREG-RORS"
     ],
     "missing_resolution_tasks": [],
     "unsafe_material_updates": [],
@@ -374,7 +379,7 @@
   "summary": {
     "integrity_pass": true,
     "registry_health": "DEGRADED",
-    "registry_hash_changes": 1,
+    "registry_hash_changes": 6,
     "afir_hash_changes": 1,
     "peo_calendar_changes": 0,
     "mipe_health": "PASS",
