@@ -15,9 +15,9 @@
     "autonomous_update_evidence": "COLLECTION_ACTIVE_NOT_YET_SUFFICIENT_FOR_CLOSURE"
   },
   "latest_qualifying_run": {
-    "utc": "2026-11-28T21:54:17Z",
-    "source_pass": 2,
-    "source_degraded": 2,
+    "utc": "2026-11-28T22:20:03Z",
+    "source_pass": 3,
+    "source_degraded": 1,
     "source_fail": 3,
     "source_quarantined": 3,
     "critical_fail": false,
@@ -26,7 +26,7 @@
     "quarantined_source": "SRC-AFIR-ENERGY-2026 — AFIR — Schema de Energie; dependent material facts blocked fail-closed; SRC-PR-CENTRU-DIGITAL-2 — ADR Centru — Întreprinderi digitale Apel 2; dependent material facts blocked fail-closed; SRC-PR-CENTRU-ACTIUNI — ADR Centru — Acțiuni; dependent material facts blocked fail-closed"
   },
   "deployment_evidence": {
-    "utc": "2026-11-28T21:54:22Z",
+    "utc": "2026-11-28T22:20:11Z",
     "status": "PASS",
     "public_content_verified": true,
     "https_verified": true,
@@ -36,7 +36,7 @@
     "http_content_verified": true,
     "content_origin": "custom_https",
     "http_status": 200,
-    "final_url": "https://partener.eu/?p10_probe=20261128T215422Z",
+    "final_url": "https://partener.eu/?p10_probe=20261128T222011Z",
     "title": "PARTENER.EU — Găsește finanțări europene pentru investiția ta",
     "required_markers_present": true,
     "critical_assets_ok": true,
@@ -46,7 +46,7 @@
       {
         "id": "custom_https",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261128T215422Z",
+        "final_url": "https://partener.eu/?p10_probe=20261128T222011Z",
         "redirect_chain": [],
         "content_verified": true,
         "marker_ok": true,
@@ -57,12 +57,12 @@
       {
         "id": "custom_http",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261128T215422Z",
+        "final_url": "https://partener.eu/?p10_probe=20261128T222011Z",
         "redirect_chain": [
           {
             "http_status": 301,
-            "from_url": "http://partener.eu/?p10_probe=20261128T215422Z",
-            "to_url": "https://partener.eu/?p10_probe=20261128T215422Z"
+            "from_url": "http://partener.eu/?p10_probe=20261128T222011Z",
+            "to_url": "https://partener.eu/?p10_probe=20261128T222011Z"
           }
         ],
         "content_verified": true,
@@ -74,12 +74,12 @@
       {
         "id": "pages_origin",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261128T215422Z",
+        "final_url": "https://partener.eu/?p10_probe=20261128T222011Z",
         "redirect_chain": [
           {
             "http_status": 301,
-            "from_url": "https://mihaicismaru-bit.github.io/civora/?p10_probe=20261128T215422Z",
-            "to_url": "https://partener.eu/?p10_probe=20261128T215422Z"
+            "from_url": "https://mihaicismaru-bit.github.io/civora/?p10_probe=20261128T222011Z",
+            "to_url": "https://partener.eu/?p10_probe=20261128T222011Z"
           }
         ],
         "content_verified": true,
@@ -92,8 +92,8 @@
     "pages_workflow": {
       "status": "LIVE",
       "page_url": "https://partener.eu/",
-      "git_sha": "376a1b1e20971d42f29c84e7ddda0c69fc01c3ab",
-      "observed_at": "2026-11-28T15:49:07.395805+00:00",
+      "git_sha": "5d327c88c169f10ab48ec8153c3b0dca0bacb955",
+      "observed_at": "2026-11-28T22:19:07.716525+00:00",
       "configure_outcome": "success",
       "upload_outcome": "success",
       "deploy_outcome": "success",
@@ -125,16 +125,16 @@
     "civora_v1_production_baseline_closed": false
   },
   "monitor_evidence": {
-    "utc": "2026-11-28T21:54:22Z",
-    "validation_run_started": "2026-11-28T21:54:17Z",
+    "utc": "2026-11-28T22:20:11Z",
+    "validation_run_started": "2026-11-28T22:20:03Z",
     "integrity": {
       "latest_history_equal": true,
-      "latest_sha256": "8654d176988af4cc2c69396f17fec8c05313ef4cbf508fee35868c13660904cb",
-      "history_sha256": "8654d176988af4cc2c69396f17fec8c05313ef4cbf508fee35868c13660904cb",
-      "history_path": "validation/history/20261128T215417Z.json",
+      "latest_sha256": "98bd301c6c3b473618a66aedb2abece856a8d63b27516386c22529238e6c88f2",
+      "history_sha256": "98bd301c6c3b473618a66aedb2abece856a8d63b27516386c22529238e6c88f2",
+      "history_path": "validation/history/20261128T222003Z.json",
       "source_state_checkpoint_equal": true,
-      "source_state_sha256": "8b33268dae6f447514af2280e4845d5133710bf45660e32b2524e6629388ebe1",
-      "checkpoint_sha256": "8b33268dae6f447514af2280e4845d5133710bf45660e32b2524e6629388ebe1",
+      "source_state_sha256": "4dc97d568b04fbb8791f2424ba413d65d8b1434a50f5c22fb2dc1aa8ad6371f1",
+      "checkpoint_sha256": "4dc97d568b04fbb8791f2424ba413d65d8b1434a50f5c22fb2dc1aa8ad6371f1",
       "frontend_regression_pass": true,
       "frontend_pass": 10,
       "frontend_total": 10,
@@ -142,7 +142,7 @@
     },
     "source_registry": {
       "observed_at": "2026-11-28T20:52:33.570186Z",
-      "age_seconds": 3709,
+      "age_seconds": 5257,
       "stale_after_seconds": 28800,
       "stale": false,
       "health": "DEGRADED",
@@ -417,7 +417,7 @@
       "publication_policy": "candidate-state-only; web material facts are not auto-promoted on scheduled hash changes"
     },
     "mipe": {
-      "observed_at": "2026-11-28T14:37:37.107977+00:00",
+      "observed_at": "2026-11-28T22:17:48.206467+00:00",
       "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
       "source_available": false,
       "candidate_count": 1,
