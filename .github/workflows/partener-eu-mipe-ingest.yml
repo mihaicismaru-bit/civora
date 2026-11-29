@@ -197,11 +197,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp partener-eu/web/mipe-news.js /tmp/mipe-news.js
-          cp partener-eu/web/mysmis-registry.js /tmp/mysmis-registry.js
-          cp partener-eu/ingest/state/mipe_state.json /tmp/mipe_state.json
-          cp partener-eu/ingest/state/mipe_source_registry.json /tmp/mipe_source_registry.json
-          cp partener-eu/ingest/state/mipe_known_canonical_seeds.json /tmp/mipe_known_canonical_seeds.json
+          # Do not transplant staged output onto a newer checkout. Acquisition
+          # and reconciliation depend on the complete original input tree.
+          # A concurrent main update requires a new acquisition, not a retry.
+          acquisition_base=$(git rev-parse HEAD)
+          if [[ "$acquisition_base" != "$GITHUB_SHA" ]]; then
+            echo 'MIPE_STALE_STAGE_BLOCKED: checkout differs from event SHA' >&2
+            exit 1
+          fi
+          git fetch origin refs/heads/main
+          if [[ "$acquisition_base" != "$(git rev-parse FETCH_HEAD)" ]]; then
+            echo 'MIPE_STALE_STAGE_BLOCKED: main advanced; reacquisition required' >&2
+            exit 1
+          fi
           python - <<'PY' > /tmp/mipe_asset_version.txt
           import json
           from pathlib import Path
@@ -211,17 +219,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp /tmp/mipe-news.js partener-eu/web/mipe-news.js
-            cp /tmp/mysmis-registry.js partener-eu/web/mysmis-registry.js
-            cp /tmp/mipe_state.json partener-eu/ingest/state/mipe_state.json
-            cp /tmp/mipe_source_registry.json partener-eu/ingest/state/mipe_source_registry.json
-            cp /tmp/mipe_known_canonical_seeds.json partener-eu/ingest/state/mipe_known_canonical_seeds.json
-            MIPE_VERSION=$(cat /tmp/mipe_asset_version.txt)
-            export MIPE_VERSION
-            python - <<'PY'
+          MIPE_VERSION=$(cat /tmp/mipe_asset_version.txt)
+          export MIPE_VERSION
+          python - <<'PY'
           import os
           import re
           from pathlib import Path
@@ -233,25 +233,25 @@ jobs:
           text = re.sub(r'(mysmis-registry\.js\?v=)[^"\']+', rf'\g<1>{version}', text)
           path.write_text(text, encoding='utf-8')
           PY
-            python partener-eu/ingest/intelligence_index.py
-            git add \
-              partener-eu/web/index.html \
-              partener-eu/web/mipe-news.js \
-              partener-eu/web/mysmis-registry.js \
-              partener-eu/ingest/state/mipe_state.json \
-              partener-eu/ingest/state/mipe_source_registry.json \
-              partener-eu/ingest/state/mipe_known_canonical_seeds.json \
-              partener-eu/ingest/state/intelligence_index.json
+          python partener-eu/ingest/intelligence_index.py
+          git add \
+            partener-eu/web/index.html \
+            partener-eu/web/mipe-news.js \
+            partener-eu/web/mysmis-registry.js \
+            partener-eu/ingest/state/mipe_state.json \
+            partener-eu/ingest/state/mipe_source_registry.json \
+            partener-eu/ingest/state/mipe_known_canonical_seeds.json \
+            partener-eu/ingest/state/intelligence_index.json
 
-            if git diff --cached --quiet; then
-              echo 'No MIPE, MySMIS or discovery output changes.'
-              exit 0
-            fi
+          if git diff --cached --quiet; then
+            echo 'No MIPE, MySMIS or discovery output changes.'
+            exit 0
+          fi
 
-            git commit -m 'Ingest direct-verified MIPE and MySMIS updates'
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            sleep $((attempt * 2))
-          done
-          exit 1
+          git commit -m 'Ingest direct-verified MIPE and MySMIS updates'
+          # Ordinary non-force push rejects a race after the guard. Do not
+          # retry by resetting or rebasing the staged acquisition.
+          if ! git push origin HEAD:main; then
+            echo 'MIPE_STALE_STAGE_BLOCKED: push rejected; reacquisition required' >&2
+            exit 1
+          fi
