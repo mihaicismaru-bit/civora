@@ -223,7 +223,7 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
         run: |
           python - <<'PY'
-          import base64,json,os,time,urllib.error,urllib.request
+          import base64,json,os,subprocess,urllib.request
           from pathlib import Path
           token=os.environ['GH_TOKEN'];repo=os.environ['GH_REPOSITORY'];api=f'https://api.github.com/repos/{repo}'
           paths=[
@@ -248,21 +248,24 @@ jobs:
               request=urllib.request.Request(url,data=data,method=method,headers=headers)
               with urllib.request.urlopen(request,timeout=60) as response:
                   raw=response.read();return json.loads(raw) if raw else {}
-          for attempt in range(1,6):
-              try:
-                  ref=req('GET',f'{api}/git/ref/heads/main');parent=ref['object']['sha'];commit=req('GET',f'{api}/git/commits/{parent}')
-                  entries=[]
-                  for path,raw in contents.items():
-                      blob=req('POST',f'{api}/git/blobs',{'content':base64.b64encode(raw).decode(),'encoding':'base64'})
-                      entries.append({'path':path,'mode':'100644','type':'blob','sha':blob['sha']})
-                  tree=req('POST',f'{api}/git/trees',{'base_tree':commit['tree']['sha'],'tree':entries})
-                  new=req('POST',f'{api}/git/commits',{
-                      'message':'Process MIPE Romanian corpus through PARTENER engine v3',
-                      'tree':tree['sha'],'parents':[parent],
-                  })
-                  req('PATCH',f'{api}/git/refs/heads/main',{'sha':new['sha'],'force':False})
-                  print(json.dumps({'persisted':True,'commit':new['sha'],'files':len(paths)},indent=2));break
-              except urllib.error.HTTPError as exc:
-                  if exc.code not in (409,422) or attempt==5: raise
-                  time.sleep(attempt*2)
+          # Results were derived from the checked-out input tree. Never attach
+          # cached outputs to a newer main, even on a transient API conflict.
+          parent=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          ref=req('GET',f'{api}/git/ref/heads/main')
+          if ref['object']['sha'] != parent:
+              raise RuntimeError('MIPE_ENGINE_STALE_STAGE_BLOCKED: main advanced; replay required')
+          commit=req('GET',f'{api}/git/commits/{parent}')
+          entries=[]
+          for path,raw in contents.items():
+              blob=req('POST',f'{api}/git/blobs',{'content':base64.b64encode(raw).decode(),'encoding':'base64'})
+              entries.append({'path':path,'mode':'100644','type':'blob','sha':blob['sha']})
+          tree=req('POST',f'{api}/git/trees',{'base_tree':commit['tree']['sha'],'tree':entries})
+          new=req('POST',f'{api}/git/commits',{
+              'message':'Process MIPE Romanian corpus through PARTENER engine v3',
+              'tree':tree['sha'],'parents':[parent],
+          })
+          # Non-force ref update rejects a concurrent divergent commit. Do
+          # not retry on a newer parent; keep the processed artifact for replay.
+          req('PATCH',f'{api}/git/refs/heads/main',{'sha':new['sha'],'force':False})
+          print(json.dumps({'persisted':True,'commit':new['sha'],'files':len(paths)},indent=2))
           PY
