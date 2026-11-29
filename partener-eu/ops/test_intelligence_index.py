@@ -145,7 +145,7 @@ def main():
         }
         workbook_row = {"id": "test", "title": "Estimate", "sourceSheet": "Apeluri",
                         "sourceRow": 42}
-        trace = mod.peo_workbook_provenance(workbook_state, workbook_row)[0]
+        trace = mod.peo_workbook_provenance(workbook_state, workbook_row, reference)[0]
         assert trace["observationState"] == "WORKBOOK_LEDGER_REFERENCE_ONLY"
         assert trace["sha256"] == "a" * 64 and trace["fetchedUrl"] == workbook_url
         assert trace["sourceSheet"] == "Apeluri" and trace["sourceRow"] == 42
@@ -167,7 +167,7 @@ def main():
             bad = {**workbook_state, **changes,
                    "lastRun": {**workbook_state["lastRun"], **run_changes}}
             bad_row = {**workbook_row, **row_changes}
-            trace = mod.peo_workbook_provenance(bad, bad_row)[0]
+            trace = mod.peo_workbook_provenance(bad, bad_row, reference)[0]
             assert trace["observationState"] == "UNBOUND_LEDGER_REFERENCE", trace
             assert "sha256" not in trace and "sourceRow" not in trace
         _, trace_rows = mod.peo_calendar_records(
@@ -175,6 +175,66 @@ def main():
         assert trace_rows[0]["provenance"][0]["sourceRow"] == 42
         assert trace_rows[0]["decisionUse"] == "PLANNING_ONLY"
         assert trace_rows[0]["publishMaterialFacts"] is False
+
+        # Repeated failure must preserve the bound historical ledger, not
+        # refresh it or convert an estimated row into a material call.
+        lkg = {**workbook_state, "items": [workbook_row],
+               "status": "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED",
+               "lastFailure": {"source": workbook_url, "error": "HTTP 415",
+                               "observedAt": "2026-08-12T09:00:00Z"}}
+        lkg_snapshot = json.dumps(lkg, sort_keys=True)
+        for failed_at, as_of, expected_age in (
+            ("2026-08-12T09:00:00Z", reference, "CURRENT"),
+            ("2026-08-12T09:30:00Z", reference, "CURRENT"),
+            ("2026-08-12T17:00:00Z", reference + dt.timedelta(hours=8), "STALE"),
+        ):
+            failed = {**lkg, "lastFailure": {**lkg["lastFailure"], "observedAt": failed_at}}
+            source, rows = mod.peo_calendar_records(failed, as_of, {})
+            old_trace = rows[0]["provenance"][0]
+            assert old_trace["observationState"] == "WORKBOOK_LKG_LEDGER_REFERENCE_ONLY"
+            assert old_trace["sha256"] == "a" * 64 and old_trace["sourceRow"] == 42
+            assert old_trace["observedAt"] == workbook_state["lastRun"]["observedAt"]
+            assert old_trace["lastFailedAttemptObservedAt"] == failed_at
+            assert source["lastAttemptObservedAt"] == failed_at
+            assert source["lastAttemptFreshness"]["status"] == "CURRENT"
+            assert source["freshness"]["status"] == expected_age
+            assert rows[0]["id"] == trace_rows[0]["id"]
+            assert rows[0]["recordType"] == "PLANNED_CALL"
+            assert rows[0]["decisionUse"] == "PLANNING_ONLY"
+            assert rows[0]["publishMaterialFacts"] is False
+        assert json.dumps(lkg, sort_keys=True) == lkg_snapshot
+        for changes in (
+            {"source": "https://oirvest.ro/other.xlsx"},
+            {"observedAt": "2026-08-12T07:59:59Z"},
+            {"observedAt": "2026-08-12T08:00:00Z"},
+            {"observedAt": "2026-08-12T10:00:01Z"},
+            {"observedAt": "invalid"},
+            {"error": ""},
+        ):
+            invalid = {**lkg, "lastFailure": {**lkg["lastFailure"], **changes}}
+            trace = mod.peo_workbook_provenance(invalid, workbook_row, reference)[0]
+            assert trace["observationState"] == "UNBOUND_LEDGER_REFERENCE"
+            assert "sha256" not in trace and "sourceRow" not in trace
+        for invalid in (
+            {**lkg, "lastFailure": []},
+            {**lkg, "lastRun": []},
+            {**lkg, "lastRun": {**lkg["lastRun"], "sha256": "z" * 64}},
+            {**lkg, "retrievalSourceClass": "UNKNOWN"},
+            {**lkg, "directMipeVerified": True},
+            {**workbook_state, "lastRun": {**workbook_state["lastRun"],
+                                          "observedAt": "2026-08-12T11:00:00Z"}},
+        ):
+            trace = mod.peo_workbook_provenance(invalid, workbook_row, reference)[0]
+            assert trace["observationState"] == "UNBOUND_LEDGER_REFERENCE"
+        assert mod.peo_workbook_provenance(lkg, {**workbook_row, "sourceRow": 0}, reference)[0]["observationState"] == "UNBOUND_LEDGER_REFERENCE"
+        recovered = {**workbook_state, "items": [workbook_row],
+                     "lastRun": {**workbook_state["lastRun"], "observedAt": "2026-08-12T09:45:00Z"}}
+        recovered_source, recovered_rows = mod.peo_calendar_records(recovered, reference, {})
+        assert recovered_rows[0]["id"] == trace_rows[0]["id"]
+        assert recovered_rows[0]["provenance"][0]["observationState"] == "WORKBOOK_LEDGER_REFERENCE_ONLY"
+        assert "lastFailedAttemptObservedAt" not in recovered_rows[0]["provenance"][0]
+        assert recovered_source["lastAttemptObservedAt"] == recovered["lastRun"]["observedAt"]
+        assert recovered_rows[0]["publishMaterialFacts"] is False
 
         # The domestic-only fixture deliberately lacks the international roster.
         # Test the full production contract separately before using a local

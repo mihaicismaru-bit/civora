@@ -219,35 +219,66 @@ def planning_horizon(launch_value: Any, close_value: Any, reference: dt.datetime
     return "CURRENT_ESTIMATE_WINDOW"
 
 
-def peo_workbook_provenance(state: Dict[str, Any], row: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Expose the existing ledger reference, not a new verification of RAW bytes."""
+def peo_lkg_failure_at(state: Dict[str, Any], reference: dt.datetime) -> Optional[str]:
+    """Bind a later failed attempt to a retained successful ledger, not to RAW proof."""
+    if state.get("status") != "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED":
+        return None
+    run, failure = state.get("lastRun"), state.get("lastFailure")
+    if not isinstance(run, dict) or not isinstance(failure, dict):
+        return None
+    url = state.get("retrievalSource")
+    observed = parse_time(run.get("observedAt"))
+    failed = parse_time(failure.get("observedAt"))
+    error = failure.get("error")
+    if (
+        isinstance(url, str) and url
+        and run.get("source") == failure.get("source") == url
+        and isinstance(error, str) and error.strip()
+        and observed is not None and failed is not None
+        and observed < failed <= reference
+    ):
+        return failure["observedAt"]
+    return None
+
+
+def peo_workbook_provenance(
+    state: Dict[str, Any], row: Dict[str, Any], reference: dt.datetime
+) -> List[Dict[str, Any]]:
+    """Expose current or explicitly retained ledger references, never RAW verification."""
     raw_url = state.get("retrievalSource")
     url = canonical_url(raw_url)
     if not url:
         return []
     entry = {"url": url, "tier": "T1B", "label": "PEO calendar — source ledger",
              "observationState": "UNBOUND_LEDGER_REFERENCE"}
-    run = state.get("lastRun") or {}
+    run = state.get("lastRun")
+    if not isinstance(run, dict):
+        return [entry]
+    lkg_failure_at = peo_lkg_failure_at(state, reference)
     sheet, number = row.get("sourceSheet"), row.get("sourceRow")
     digest = run.get("sha256")
     observed = run.get("observedAt")
     # Only the currently supported institutional-copy contract has a known
     # row-to-workbook binding. Do not infer direct MIPE verification.
     if (
-        state.get("status") == "OK_OFFICIAL_OIR_COPY"
+        (state.get("status") == "OK_OFFICIAL_OIR_COPY" or lkg_failure_at is not None)
         and state.get("retrievalSourceClass") == "OFFICIAL_INSTITUTIONAL_COPY_OIR_PECU_VEST"
         and state.get("directMipeVerified") is False
         and isinstance(raw_url, str) and raw_url.startswith("https://")
         and urllib.parse.urlparse(url).hostname == "oirvest.ro"
         and run.get("source") == raw_url
         and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
-        and isinstance(observed, str) and parse_time(observed) is not None
+        and (observed_time := parse_time(observed)) is not None
+        and observed_time <= reference
         and isinstance(sheet, str) and sheet.strip()
         and type(number) is int and number > 0
     ):
         entry.update({
             "label": "OIR PECU Vest — copie instituțională",
-            "observationState": "WORKBOOK_LEDGER_REFERENCE_ONLY",
+            "observationState": (
+                "WORKBOOK_LKG_LEDGER_REFERENCE_ONLY" if lkg_failure_at
+                else "WORKBOOK_LEDGER_REFERENCE_ONLY"
+            ),
             "fetchedUrl": raw_url,
             "sha256": digest,
             "observedAt": observed,
@@ -255,14 +286,22 @@ def peo_workbook_provenance(state: Dict[str, Any], row: Dict[str, Any]) -> List[
             "sourceRow": number,
             "retrievalSourceClass": state["retrievalSourceClass"],
         })
+        if lkg_failure_at:
+            entry["lastFailedAttemptObservedAt"] = lkg_failure_at
     return [entry]
 
 
 def peo_calendar_records(
     state: Dict[str, Any], reference: dt.datetime, config: Dict[str, Any]
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    run = state.get("lastRun") or {}
+    run = state.get("lastRun")
+    run = run if isinstance(run, dict) else {}
     observed_at = run.get("observedAt")
+    attempt_at = peo_lkg_failure_at(state, reference)
+    if state.get("status") == "OK_OFFICIAL_OIR_COPY":
+        attempt_time = parse_time(observed_at)
+        if attempt_time is not None and attempt_time <= reference:
+            attempt_at = observed_at
     retrieval_url = canonical_url(state.get("retrievalSource"))
     sla = int(config.get("freshnessSlaHours") or 8)
     source = {
@@ -274,7 +313,10 @@ def peo_calendar_records(
         "dependencyScopes": config.get("dependencyScopes") or [],
         "status": state.get("status") or "UNKNOWN",
         "observedAt": observed_at,
+        # Freshness dates the retained evidence, not the latest attempt.
         "freshness": freshness(observed_at, reference, sla),
+        "lastAttemptObservedAt": attempt_at,
+        "lastAttemptFreshness": freshness(attempt_at, reference, sla),
         "itemCount": len(state.get("items") or []),
         "canonicalContainer": canonical_url(state.get("canonicalContainer")),
         "retrievalSource": retrieval_url,
@@ -308,7 +350,7 @@ def peo_calendar_records(
             "materialFactAction": "VERIFY_LAUNCH_AND_GUIDE_BEFORE_PUBLICATION",
             "publishMaterialFacts": False,
             "blockedFactClasses": MATERIAL_FACT_CLASSES,
-            "provenance": peo_workbook_provenance(state, row),
+            "provenance": peo_workbook_provenance(state, row, reference),
         })
     return source, records
 
