@@ -91,10 +91,51 @@ def test_untrusted_ro_page_fails_closed() -> None:
     assert module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW) is False
 
 
+def test_current_observations_are_not_historical_or_raw_counts() -> None:
+    for count in (0, None, "1", True, -1):
+        corpus = fresh_ro_corpus()
+        corpus["lastRun"]["acceptedPages"] = count
+        state = degraded_hosted_state()
+        state["lastRun"]["currentVerifiedCount"] = 0
+        old_items = list(state["items"])
+        state, _ = module.normalize_state(state, corpus, reference_time=NOW)
+        assert state["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED", count
+        assert state["lastRun"]["currentVerifiedCount"] == 0, count
+        assert state["items"] == old_items, count
+        assert state.get("canonicalRoute") is None, count
+
+    corpus = fresh_ro_corpus()
+    corpus["lastRun"]["acceptedPages"] = 0
+    corpus["pages"][0]["observedAt"] = "2026-08-15T14:08:25+00:00"
+    state, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert state["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED"
+    assert state.get("canonicalRoute") is None
+    # Even a positive raw counter cannot replace missing current page evidence.
+    corpus["lastRun"]["acceptedPages"] = 1
+    state, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert state.get("canonicalRoute") is None
+
+    corpus = fresh_ro_corpus()
+    corpus["pages"].append(dict(corpus["pages"][0], url="https://mfe.gov.ro/second/"))
+    # Two distinct observed URLs cannot be justified by one raw acceptance.
+    state, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert state.get("canonicalRoute") is None
+
+    corpus = fresh_ro_corpus()
+    corpus["lastRun"]["acceptedPages"] = 3
+    corpus["pages"].append(dict(corpus["pages"][0]))
+    corpus["pages"].append(dict(corpus["pages"][0], url="https://mfe.gov.ro/old/", observedAt="2026-08-15T14:08:25+00:00"))
+    state, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert state["status"] == "OK"
+    assert state["lastRun"]["currentVerifiedCount"] == 1
+    assert next(row for row in state["items"] if row["url"] == "https://mfe.gov.ro/old/")["observedAt"] == "2026-08-15T14:08:25+00:00"
+
+
 def main() -> int:
     test_fresh_ro_direct_route_wins_over_hosted_egress_failure()
     test_stale_ro_corpus_does_not_mask_hosted_failure()
     test_untrusted_ro_page_fails_closed()
+    test_current_observations_are_not_historical_or_raw_counts()
     print("MIPE route arbitration regression: PASS")
     return 0
 

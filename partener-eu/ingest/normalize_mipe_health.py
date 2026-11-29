@@ -134,6 +134,22 @@ def reconcile_with_romania_corpus(
         return state, False
 
     corpus_run = dict(corpus.get("lastRun") or {})
+    # The corpus contains historical LKG pages as well as current observations.
+    # A healthy root/attempt is not proof of any newly verified page. Count
+    # distinct URLs observed in this run; the crawler's raw accepted counter
+    # may include duplicate URLs but must not contradict that evidence.
+    observed = parse_time(corpus_run.get("observedAt"))
+    current_urls = {
+        page["url"]
+        for page in corpus.get("pages") or []
+        if observed is not None and parse_time(page.get("observedAt")) == observed
+    }
+    accepted = corpus_run.get("acceptedPages")
+    if type(accepted) is not int or accepted < len(current_urls) or not current_urls:
+        # Keep the hosted fail-closed/LKG state. Do not arbitrate a canonical
+        # evidence success on zero, missing, malformed or contradictory counts.
+        return state, False
+
     merged: dict[str, dict] = {}
     for item in state.get("items") or []:
         if item.get("verification") != "CANONICAL_OFFICIAL_FETCH":
@@ -171,7 +187,7 @@ def reconcile_with_romania_corpus(
         "primaryOfficialRootAvailable": any(row.get("ok") for row in roots),
         "sourceHealth": "PRIMARY_SOURCES_AVAILABLE_VIA_ROMANIA_DIRECT",
         "lastKnownGoodPreserved": False,
-        "currentVerifiedCount": int(corpus_run.get("acceptedPages") or len(corpus.get("pages") or [])),
+        "currentVerifiedCount": len(current_urls),
         "publishedItemCount": len(merged),
         "routeHealth": {
             "romaniaWindows": {
