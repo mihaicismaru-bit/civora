@@ -35,6 +35,75 @@ def text(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
+def test_engine_persistence_transaction(engine: str) -> None:
+    """Execute the actual API persistence block against a deterministic fake remote."""
+    import io
+    import os
+    import subprocess
+    import textwrap
+    import urllib.error
+    import urllib.request
+    from unittest.mock import patch
+
+    step = engine.split("      - name: Persist corpus and PARTENER products through GitHub API", 1)[1]
+    source = textwrap.dedent(step.split("python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+    program = compile(source, "<engine-persistence-workflow>", "exec")
+
+    for scenario in ("unchanged", "advanced", "race"):
+        requests = []
+        remote = {"head": "newer" if scenario == "advanced" else "base"}
+
+        def fake_open(request, timeout=60):
+            method = request.get_method()
+            url = request.full_url
+            body = json.loads(request.data) if request.data else None
+            requests.append((method, url, body))
+            if url.endswith("/git/ref/heads/main") and method == "GET":
+                payload = {"object": {"sha": remote["head"]}}
+            elif url.endswith("/git/commits/base") and method == "GET":
+                payload = {"tree": {"sha": "base-tree"}}
+            elif url.endswith("/git/blobs") and method == "POST":
+                payload = {"sha": "blob"}
+            elif url.endswith("/git/trees") and method == "POST":
+                assert body["base_tree"] == "base-tree"
+                payload = {"sha": "new-tree"}
+            elif url.endswith("/git/commits") and method == "POST":
+                assert body["parents"] == ["base"]
+                payload = {"sha": "candidate"}
+            elif url.endswith("/git/refs/heads/main") and method == "PATCH":
+                assert body == {"sha": "candidate", "force": False}
+                if scenario == "race":
+                    remote["head"] = "newer"
+                    raise urllib.error.HTTPError(url, 422, "non-fast-forward", {}, None)
+                remote["head"] = "candidate"
+                payload = {"object": {"sha": "candidate"}}
+            else:
+                raise AssertionError((method, url))
+            return io.BytesIO(json.dumps(payload).encode())
+
+        failure = None
+        with patch.dict(os.environ, {"GH_TOKEN": "fixture", "GH_REPOSITORY": "fixture/repo"}), \
+                patch.object(Path, "read_bytes", return_value=b"staged"), \
+                patch.object(subprocess, "check_output", return_value="base\n") as checkout, \
+                patch.object(urllib.request, "urlopen", side_effect=fake_open):
+            try:
+                exec(program, {})
+            except (RuntimeError, urllib.error.HTTPError) as exc:
+                failure = exc
+        checkout.assert_called_once_with(["git", "rev-parse", "HEAD"], text=True)
+        if scenario == "unchanged":
+            assert failure is None and remote["head"] == "candidate"
+        elif scenario == "advanced":
+            assert isinstance(failure, RuntimeError) and "MIPE_ENGINE_STALE_STAGE_BLOCKED" in str(failure)
+            assert len(requests) == 1 and remote["head"] == "newer"
+        else:
+            assert isinstance(failure, urllib.error.HTTPError) and failure.code == 422
+            assert remote["head"] == "newer"
+            assert sum(method == "PATCH" for method, _, _ in requests) == 1
+        assert sum(method == "GET" and url.endswith("/git/ref/heads/main") for method, url, _ in requests) == 1
+    print("MIPE Engine API persistence transaction: 3/3 PASS")
+
+
 def main() -> int:
     for path in ABSENT:
         assert not (ROOT / path).exists(), f"retired MIPE path reappeared: {path}"
@@ -158,6 +227,7 @@ def main() -> int:
     assert "project_mipe_v3_corpus.py" in engine
     assert "PARTENER_MIPE_ENGINE_V3_CHECKPOINT_V1" in engine
     assert "actions: read" in engine and "contents: write" in engine
+    test_engine_persistence_transaction(engine)
     for required in (
         "build_mipe_canonical_calls.py",
         "build_decision_products.py",
