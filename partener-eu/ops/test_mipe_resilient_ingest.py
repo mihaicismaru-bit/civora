@@ -19,6 +19,13 @@ assert index_spec and index_spec.loader
 index_module = importlib.util.module_from_spec(index_spec)
 index_spec.loader.exec_module(index_module)
 
+monitor_spec = importlib.util.spec_from_file_location(
+    "p10_monitor_integrity", ROOT / "partener-eu" / "ops" / "p10_monitor_integrity.py"
+)
+assert monitor_spec and monitor_spec.loader
+monitor_module = importlib.util.module_from_spec(monitor_spec)
+monitor_spec.loader.exec_module(monitor_module)
+
 
 def test_canonical_policy() -> None:
     assert module.canonicalize("https://mfe.gov.ro/ghiduri_peos/?utm_source=test") == "https://mfe.gov.ro/ghiduri_peos/"
@@ -96,12 +103,46 @@ def test_source_incident_isolation_keeps_direct_mysmis_usable() -> None:
     assert mysmis_gate["publishMaterialFacts"] is False
 
 
+def test_mipe_monitor_projection_fails_closed() -> None:
+    project = monitor_module.mipe_monitor_projection
+    # Replay the fields of the 2026-11-28 22:17:48 UTC degraded ledger.
+    degraded = "DEGRADED_LAST_KNOWN_GOOD_PRESERVED"
+    state = {"status": degraded, "lastRun": {
+        "status": degraded, "lastKnownGoodPreserved": True,
+    }}
+    assert project(state) == {
+        "status": degraded, "source_available": False,
+        "last_known_good_preserved": True, "health": "DEGRADED_FAIL_CLOSED",
+    }
+    for status in ("OK", "OK_NO_NEW_RELEVANT_ITEMS"):
+        for available in (False, None, "true", 1):
+            assert project({"status": status, "lastRun": {
+                "status": status, "sourceAvailable": available,
+            }})["health"] == "DEGRADED_FAIL_CLOSED"
+        assert project({"status": status, "lastRun": {
+            "status": status, "sourceAvailable": True,
+        }})["health"] == "PASS"
+    for status in (degraded, "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED", "UNKNOWN", "FAIL"):
+        assert project({"status": status, "lastRun": {
+            "status": status, "sourceAvailable": True,
+        }})["health"] == "DEGRADED_FAIL_CLOSED"
+    assert project({"status": "OK", "lastRun": {
+        "status": degraded, "sourceAvailable": True,
+    }})["health"] == "DEGRADED_FAIL_CLOSED"
+    for malformed in (None, [], {"lastRun": []}, {"status": ["OK"]}):
+        assert project(malformed)["health"] == "DEGRADED_FAIL_CLOSED"
+    assert project({"status": degraded, "lastRun": {
+        "status": degraded, "lastKnownGoodPreserved": "true",
+    }})["last_known_good_preserved"] is False
+
+
 def main() -> int:
     test_canonical_policy()
     test_reader_contract()
     test_fail_closed_reader()
     test_classification_is_conservative()
     test_source_incident_isolation_keeps_direct_mysmis_usable()
+    test_mipe_monitor_projection_fails_closed()
     print("MIPE resilient ingestion regression: PASS")
     return 0
 
