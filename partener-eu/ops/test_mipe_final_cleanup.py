@@ -104,6 +104,73 @@ def test_engine_persistence_transaction(engine: str) -> None:
     print("MIPE Engine API persistence transaction: 3/3 PASS")
 
 
+def test_engine_handoff_observation(engine: str) -> None:
+    """Execute the actual handoff step without network or repository writes."""
+    import os
+    import tempfile
+    import textwrap
+    from unittest.mock import patch
+
+    step = engine.split("      - name: Verify handoff hash, provenance and persistence intent", 1)[1]
+    source = textwrap.dedent(step.split("python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+    program = compile(source, "<engine-handoff-workflow>", "exec")
+
+    def corpus(observed):
+        return {"schemaVersion": 3, "source": "MIPE", "lastRun": {
+            "collectorVersion": "3.0", "transport": "playwright-chromium-direct-romania-v3",
+            "sourceAvailable": True, "observedAt": observed}, "pages": []}
+
+    older, current, newer = "2026-11-02T10:00:00Z", "2026-11-03T10:00:00Z", "2026-11-04T10:00:00Z"
+    cases = (
+        (newer, newer, True, "workflow_run", "", False, None),
+        (older, older, True, "workflow_run", "", False, "NONADVANCING_OBSERVATION"),
+        (current, current, True, "workflow_run", "", False, "NONADVANCING_OBSERVATION"),
+        (older, older, True, "workflow_dispatch", "false", False, None),
+        (newer, newer, "false", "workflow_run", "", False, "PERSIST_INTENT_INVALID"),
+        (newer, older, True, "workflow_run", "", False, "OBSERVATION_MISMATCH"),
+        (newer, newer, True, "workflow_run", "", True, "BASELINE_UNVERIFIED"),
+        ("2026-11-04T10:00:00", "2026-11-04T10:00:00", True, "workflow_run", "", False, "OBSERVATION_INVALID"),
+        (newer, newer, False, "workflow_dispatch", "true", False, None),
+        (newer, newer, False, "workflow_dispatch", "", False, "PERSIST_INTENT_INVALID"),
+    )
+    for observed, manifest_observed, intent, event, manual, corrupt, expected in cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = Path.cwd()
+            try:
+                os.chdir(tmp)
+                handoff = Path("_mipe_handoff")
+                handoff.mkdir()
+                baseline = Path("partener-eu/ingest/state/mipe_ro_corpus.json")
+                baseline.parent.mkdir(parents=True)
+                baseline_raw = json.dumps(corpus(current)).encode()
+                baseline.write_bytes(baseline_raw)
+                baseline.with_name("mipe_engine_v3_checkpoint.json").write_text(json.dumps({
+                    "schema": "PARTENER_MIPE_ENGINE_V3_CHECKPOINT_V1", "status": "PASS",
+                    "corpusSha256": "bad" if corrupt else hashlib.sha256(baseline_raw).hexdigest()}))
+                raw = json.dumps(corpus(observed)).encode()
+                (handoff / "mipe_ro_corpus.json").write_bytes(raw)
+                (handoff / "mipe_ro_acquisition_manifest.json").write_text(json.dumps({
+                    "schema": "PARTENER_MIPE_ACQUISITION_HANDOFF_V1", "acquisitionRunId": "123",
+                    "corpusSha256": hashlib.sha256(raw).hexdigest(), "observedAt": manifest_observed,
+                    "persistRequested": intent, "acquisitionCommit": "fixture"}))
+                with patch.dict(os.environ, {"SOURCE_RUN_ID": "123", "EVENT_NAME": event,
+                                             "MANUAL_PERSIST": manual, "GITHUB_OUTPUT": "output"}):
+                    try:
+                        exec(program, {})
+                    except ValueError as exc:
+                        assert expected and expected in str(exc), (expected, str(exc))
+                        assert baseline.read_bytes() == baseline_raw
+                        assert not Path("output").exists()
+                    else:
+                        assert expected is None, expected
+                        assert baseline.read_bytes() == raw
+                        persist = manual == "true" if event == "workflow_dispatch" else intent
+                        assert f"persist={'true' if persist else 'false'}" in Path("output").read_text()
+            finally:
+                os.chdir(previous)
+    print(f"MIPE Engine handoff observation/persistence gate: {len(cases)}/{len(cases)} PASS")
+
+
 def main() -> int:
     for path in ABSENT:
         assert not (ROOT / path).exists(), f"retired MIPE path reappeared: {path}"
@@ -228,6 +295,7 @@ def main() -> int:
     assert "PARTENER_MIPE_ENGINE_V3_CHECKPOINT_V1" in engine
     assert "actions: read" in engine and "contents: write" in engine
     test_engine_persistence_transaction(engine)
+    test_engine_handoff_observation(engine)
     for required in (
         "build_mipe_canonical_calls.py",
         "build_decision_products.py",

@@ -87,11 +87,47 @@ jobs:
               assert page.get('url','').startswith('https://mfe.gov.ro/')
               assert page.get('verification') == 'CANONICAL_OFFICIAL_FETCH'
               assert page.get('textPreview')
-          if os.environ.get('EVENT_NAME') == 'workflow_dispatch':
-              persist=os.environ.get('MANUAL_PERSIST','false').lower() == 'true'
+          # An acquisition receipt is not a permission to overwrite newer evidence.
+          import datetime as dt
+          def observation(value):
+              if not isinstance(value, str):
+                  raise ValueError('MIPE_HANDOFF_OBSERVATION_INVALID')
+              parsed=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
+              if parsed.utcoffset() is None:
+                  raise ValueError('MIPE_HANDOFF_OBSERVATION_INVALID')
+              return parsed
+          observed=corpus.get('lastRun',{}).get('observedAt')
+          incoming=observation(observed)
+          if manifest.get('observedAt') != observed:
+              raise ValueError('MIPE_HANDOFF_OBSERVATION_MISMATCH')
+          if type(manifest.get('persistRequested')) is not bool:
+              raise ValueError('MIPE_HANDOFF_PERSIST_INTENT_INVALID')
+          event=os.environ.get('EVENT_NAME')
+          if event == 'workflow_dispatch':
+              manual=os.environ.get('MANUAL_PERSIST','')
+              if manual not in ('true','false'):
+                  raise ValueError('MIPE_HANDOFF_PERSIST_INTENT_INVALID')
+              persist=manual == 'true'
+          elif event == 'workflow_run':
+              persist=manifest['persistRequested']
           else:
-              persist=bool(manifest.get('persistRequested'))
-          Path('partener-eu/ingest/state/mipe_ro_corpus.json').write_bytes(corpus_bytes)
+              raise ValueError('MIPE_HANDOFF_EVENT_INVALID')
+          destination=Path('partener-eu/ingest/state/mipe_ro_corpus.json')
+          if persist:
+              # A historical or equal-observation replay is diagnostic only.
+              # Recovery of an already accepted corpus requires a separate reviewed path.
+              baseline_bytes=destination.read_bytes()
+              baseline=json.loads(baseline_bytes)
+              checkpoint=json.loads(destination.with_name('mipe_engine_v3_checkpoint.json').read_text(encoding='utf-8'))
+              if (checkpoint.get('schema') != 'PARTENER_MIPE_ENGINE_V3_CHECKPOINT_V1'
+                  or checkpoint.get('status') != 'PASS'
+                  or checkpoint.get('corpusSha256') != hashlib.sha256(baseline_bytes).hexdigest()
+                  or baseline.get('schemaVersion') != 3 or baseline.get('source') != 'MIPE'
+                  or baseline.get('lastRun',{}).get('sourceAvailable') is not True):
+                  raise ValueError('MIPE_HANDOFF_BASELINE_UNVERIFIED')
+              if incoming <= observation(baseline.get('lastRun',{}).get('observedAt')):
+                  raise ValueError('MIPE_HANDOFF_NONADVANCING_OBSERVATION')
+          destination.write_bytes(corpus_bytes)
           Path('_mipe_handoff/verified.json').write_text(json.dumps({
               'sourceRunId': str(os.environ['SOURCE_RUN_ID']),
               'corpusSha256': digest,
