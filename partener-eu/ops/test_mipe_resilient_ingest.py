@@ -136,6 +136,64 @@ def test_mipe_monitor_projection_fails_closed() -> None:
     }})["last_known_good_preserved"] is False
 
 
+
+def test_hosted_write_cannot_erase_or_relabel_nas_lkg() -> None:
+    import copy
+    import json
+    import runpy
+    import sys
+    import tempfile
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    # Load the actual direct-only adapter with an isolated base/writer.
+    with tempfile.TemporaryDirectory() as tmp:
+        state_path = Path(tmp) / "mipe_state.json"
+        writes = []
+        fake = SimpleNamespace(STATE_PATH=state_path, write_outputs=writes.append,
+                               search_discovery=lambda: ([], []), make_item=lambda *_: (None, {}))
+        with patch.dict(sys.modules, {"mipe_resilient_ingest": fake}):
+            runpy.run_path(str(MODULE_PATH.with_name("mipe_direct_only_ingest.py")))
+        nas = {"id": "nas-1", "url": "https://mfe.gov.ro/peo/",
+               "retrievalTransport": "playwright-chromium-direct-romania-v3",
+               "verification": "CANONICAL_OFFICIAL_FETCH",
+               "observedAt": "2026-11-03T20:33:50+00:00", "contentHash": "a" * 64}
+        direct = dict(nas, id="hosted-1", url="https://mfe.gov.ro/pdds/",
+                      retrievalTransport="direct-canonical")
+        original = {"items": [nas, direct]}
+        state_path.write_text(json.dumps(original), encoding="utf-8")
+        before = state_path.read_bytes()
+        for proposed in ([direct], [dict(nas, observedAt="2026-11-29T00:00:00+00:00"), direct],
+                         [dict(nas, retrievalTransport="direct-canonical"), direct],
+                         [dict(nas, contentHash="b" * 64), direct], [nas, nas, direct]):
+            try:
+                fake.write_outputs({"items": proposed})
+            except RuntimeError as exc:
+                assert "MIPE_NAS_LKG_WRITE_BLOCKED" in str(exc)
+            else:
+                raise AssertionError("hosted writer accepted a changed NAS row")
+            assert not writes and state_path.read_bytes() == before
+        fake.write_outputs(copy.deepcopy(original))
+        assert writes == [original]
+        writes.clear()
+        state_path.write_text(json.dumps({"items": [direct]}), encoding="utf-8")
+        fake.write_outputs({"items": [direct]})
+        assert writes == [{"items": [direct]}]
+        # The protection gate must not widen the existing admission predicate.
+        assert not fake.previous_item_useful(nas)
+        assert not fake.previous_item_useful(dict(nas, retrievalTransport="relay"))
+        assert fake.previous_item_useful(direct)
+        state_path.write_text("{", encoding="utf-8")
+        writes.clear()
+        try:
+            fake.write_outputs({"items": [direct]})
+        except json.JSONDecodeError:
+            pass
+        else:
+            raise AssertionError("unreadable previous state accepted")
+        assert not writes
+
+
 def main() -> int:
     test_canonical_policy()
     test_reader_contract()
@@ -143,6 +201,7 @@ def main() -> int:
     test_classification_is_conservative()
     test_source_incident_isolation_keeps_direct_mysmis_usable()
     test_mipe_monitor_projection_fails_closed()
+    test_hosted_write_cannot_erase_or_relabel_nas_lkg()
     print("MIPE resilient ingestion regression: PASS")
     return 0
 
