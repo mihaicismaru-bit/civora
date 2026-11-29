@@ -210,7 +210,8 @@ def reconcile_with_romania_corpus(
 
     state["status"] = "OK"
     state["lastRun"] = canonical_run
-    state["items"] = list(merged.values())[:300]
+    # Preserve every reconciled identity; counts and serialized output must agree.
+    state["items"] = list(merged.values())
     state["canonicalRoute"] = "romaniaWindows"
     state["routeHealth"] = canonical_run["routeHealth"]
     return state, True

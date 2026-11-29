@@ -102,7 +102,9 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
     }
     for page in fresh_pages:
         prior_items[page["url"]] = item_from_page(page, observed_at)
-    items = list(prior_items.values())[:300]
+    # Evidence retention is not a presentation limit. Never silently evict LKG
+    # or newly acquired identities from this legacy-compatible state/feed.
+    items = list(prior_items.values())
 
     source_available = bool(run.get("sourceAvailable"))
     if source_available and reported_accepted:

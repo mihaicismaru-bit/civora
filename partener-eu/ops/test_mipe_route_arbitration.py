@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -131,11 +132,48 @@ def test_current_observations_are_not_historical_or_raw_counts() -> None:
     assert next(row for row in state["items"] if row["url"] == "https://mfe.gov.ro/old/")["observedAt"] == "2026-08-15T14:08:25+00:00"
 
 
+def test_retention_and_output_counts_over_legacy_limit() -> None:
+    projector_path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    projector_spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", projector_path)
+    assert projector_spec and projector_spec.loader
+    projector = importlib.util.module_from_spec(projector_spec)
+    projector_spec.loader.exec_module(projector)
+
+    old_items = [
+        {"id": f"old-{i}", "url": f"https://mfe.gov.ro/old-{i}/",
+         "observedAt": "2026-08-15T14:08:25+00:00",
+         "verification": "CANONICAL_OFFICIAL_FETCH", "retrievalTransport": "direct-canonical"}
+        for i in range(300)
+    ]
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    fresh_url = corpus["pages"][0]["url"]
+    projected, meta = projector.build_projection(corpus, {"items": old_items, "runs": []})
+    assert len(projected["items"]) == meta["itemCount"] == 301
+    assert {row["url"] for row in projected["items"]} == {row["url"] for row in old_items} | {fresh_url}
+    assert projected["items"][:300] == old_items
+    serialized = projector.render_feed(projected, meta)
+    feed_items = json.loads(serialized.split("window.PARTENER_DATA.mipeNews=", 1)[1].rstrip(";\n"))
+    assert feed_items == projected["items"]
+    replay, replay_meta = projector.build_projection(corpus, projected)
+    assert replay == projected and replay_meta == meta
+
+    hosted = degraded_hosted_state()
+    hosted["items"] = old_items
+    state, changed = module.normalize_state(hosted, corpus, reference_time=NOW)
+    assert changed
+    assert len(state["items"]) == state["lastRun"]["publishedItemCount"] == 301
+    assert state["lastRun"]["currentVerifiedCount"] == 1
+    assert state["items"][:300] == old_items
+    assert fresh_url in {row["url"] for row in state["items"]}
+
+
 def main() -> int:
     test_fresh_ro_direct_route_wins_over_hosted_egress_failure()
     test_stale_ro_corpus_does_not_mask_hosted_failure()
     test_untrusted_ro_page_fails_closed()
     test_current_observations_are_not_historical_or_raw_counts()
+    test_retention_and_output_counts_over_legacy_limit()
     print("MIPE route arbitration regression: PASS")
     return 0
 
