@@ -168,6 +168,8 @@ def parse_rows(table_rows: list[list[Any]]) -> list[dict[str, Any]]:
         seen.add(key)
         opens_local, opens_iso = parse_local_datetime(cells[3])
         closes_local, closes_iso = parse_local_datetime(cells[4])
+        if dt.datetime.fromisoformat(closes_iso) <= dt.datetime.fromisoformat(opens_iso):
+            raise ValueError(f"AFIR counter session closes before or at opening: {code}")
         available_funds_eur, available_funds_status = parse_available_funds(cells[8])
         parsed.append(
             {
@@ -197,6 +199,36 @@ def decimal_total(rows: list[dict[str, Any]], field: str) -> str | None:
         return None
     total = sum((Decimal(str(value)) for value in values), Decimal("0"))
     return f"{total:.2f}"
+
+
+def summary_totals_valid(rows: list[dict[str, Any]], summary: dict[str, Any]) -> bool:
+    """Verify stored totals against structured rows; never infer a missing amount."""
+    fields = {
+        "sessionAllocationEur": "sessionAllocationTotalEur",
+        "submissionCeilingEur": "submissionCeilingTotalEur",
+        "submittedPublicValueEur": "submittedPublicValueTotalEur",
+        "availableFundsEur": "availableFundsTotalEur",
+    }
+    try:
+        for field, total_field in fields.items():
+            for row in rows:
+                if field not in row:
+                    return False
+                value = row[field]
+                if value is not None and (
+                    not isinstance(value, str) or not re.fullmatch(r"[0-9]+\.[0-9]{2}", value)
+                ):
+                    return False
+            if total_field not in summary or summary[total_field] != decimal_total(rows, field):
+                return False
+        counts = [row.get("submittedProjectCount") for row in rows]
+        return (
+            all(type(value) is int and value >= 0 for value in counts)
+            and type(summary.get("submittedProjectCount")) is int
+            and summary["submittedProjectCount"] == sum(counts)
+        )
+    except (ArithmeticError, ValueError, TypeError):
+        return False
 
 
 def canonical_digest(rows: list[dict[str, Any]]) -> str:
@@ -281,6 +313,7 @@ def valid_last_known_good(path: Path, canonical_url: str) -> dict[str, Any] | No
             or type(summary.get("interventionCount")) is not int
             or summary["interventionCount"] != len(codes)
             or summary.get("interventions") != codes
+            or not summary_totals_valid(rows, summary)
         ):
             return None
     except (KeyError, TypeError, ValueError, AttributeError):

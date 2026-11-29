@@ -137,6 +137,8 @@ def main() -> int:
             FIXTURE.replace("<td>6</td>", "", 1),
             FIXTURE.replace("<strong>Componenta LEGUMICULTURĂ</strong>", "", 1),
             FIXTURE.replace("<td>6</td>", "<td>6</td><td>unexpected</td>", 1),
+            FIXTURE.replace("31.10.2026 15:59:59", "31.08.2026 15:59:59", 1),
+            FIXTURE.replace("31.10.2026 15:59:59", "01.09.2026 09:00:00", 1),
         )
         for malformed in malformed_candidates:
             assert malformed != FIXTURE
@@ -269,6 +271,19 @@ def main() -> int:
             corrupted["summary"]["rowCount"] += 1
             output_path.write_text(json.dumps(corrupted), encoding="utf-8")
             assert builder.valid_last_known_good(output_path, corpus["items"][0]["url"]) is None
+
+            # The row digest does not cover the separately persisted summary.
+            # A tampered aggregate must not survive as validated LKG.
+            for field in ("sessionAllocationTotalEur", "submissionCeilingTotalEur",
+                          "submittedPublicValueTotalEur", "availableFundsTotalEur",
+                          "submittedProjectCount"):
+                corrupted = json.loads(lkg_bytes)
+                corrupted["summary"][field] = "999.00"
+                output_path.write_text(json.dumps(corrupted), encoding="utf-8")
+                bad_bytes = output_path.read_bytes()
+                assert builder.valid_last_known_good(output_path, official_url) is None, field
+                assert builder.run(corpus_path, output_path, None) == 1, field
+                assert output_path.read_bytes() == bad_bytes, field
 
             # With no LKG there is still no invented snapshot.
             output_path.unlink()
