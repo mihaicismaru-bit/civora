@@ -121,7 +121,10 @@ def main() -> int:
     # Full monetary/count shape from the producer; unknown values stay null.
     for row in rows:
         row.update(sessionAllocationEur="1000.00", submissionCeilingEur="2000.00",
-                   submittedPublicValueEur=None, submittedProjectCount=2)
+                   submittedPublicValueEur=None, submittedProjectCount=2,
+                   opensAtLocal="01.09.2026 09:00:00", opensAtIso="2026-09-01T09:00:00+03:00",
+                   closesAtLocal="31.10.2026 15:59:59", closesAtIso="2026-10-31T15:59:59+02:00",
+                   availableFundsStatus="REPORTED")
     snapshot_fingerprint = hashlib.sha256(json.dumps(
         rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")).hexdigest()
@@ -205,6 +208,8 @@ def main() -> int:
         "wrong_allocation", "wrong_ceiling", "unknown_as_zero", "wrong_available",
         "wrong_project_count", "bool_project_count", "missing_total",
         "negative_row_amount", "missing_row_amount", "bool_row_count", "upper_path",
+        "missing_session_date", "inverted_session", "iso_local_mismatch",
+        "exhausted_nonzero", "unknown_nonnull", "invented_status", "missing_status",
     ):
         bad = copy.deepcopy(live_funds)
         bad_corpus = copy.deepcopy(counter_corpus)
@@ -272,6 +277,28 @@ def main() -> int:
                 bad["rows"][0].pop("submissionCeilingEur")
             else:
                 bad["rows"][0]["submittedProjectCount"] = True
+            digest = hashlib.sha256(json.dumps(
+                bad["rows"], ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")).hexdigest()
+            bad["snapshotFingerprint"] = bad["provenance"]["snapshotFingerprint"] = digest
+        elif name in ("missing_session_date", "inverted_session", "iso_local_mismatch",
+                      "exhausted_nonzero", "unknown_nonnull", "invented_status", "missing_status"):
+            row = bad["rows"][0]
+            if name == "missing_session_date":
+                row.pop("opensAtLocal")
+            elif name == "inverted_session":
+                row.update(closesAtLocal="31.08.2026 09:00:00",
+                           closesAtIso="2026-08-31T09:00:00+03:00")
+            elif name == "iso_local_mismatch":
+                row["opensAtIso"] = "2026-09-01T09:00:00+02:00"
+            elif name == "missing_status":
+                row.pop("availableFundsStatus")
+            else:
+                row["availableFundsStatus"] = {
+                    "exhausted_nonzero": "EXHAUSTED",
+                    "unknown_nonnull": "UNKNOWN",
+                    "invented_status": "OPEN",
+                }[name]
             digest = hashlib.sha256(json.dumps(
                 bad["rows"], ensure_ascii=False, sort_keys=True, separators=(",", ":")
             ).encode("utf-8")).hexdigest()

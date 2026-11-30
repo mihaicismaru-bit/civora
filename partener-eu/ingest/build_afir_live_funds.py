@@ -231,6 +231,33 @@ def summary_totals_valid(rows: list[dict[str, Any]], summary: dict[str, Any]) ->
         return False
 
 
+def row_semantics_valid(rows: list[dict[str, Any]]) -> bool:
+    """Validate persisted session dates and explicit counter status, without inferring OPEN."""
+    try:
+        for row in rows:
+            for prefix in ("opensAt", "closesAt"):
+                local, iso = parse_local_datetime(row[prefix + "Local"])
+                if row[prefix + "Local"] != local or row[prefix + "Iso"] != iso:
+                    return False
+            if dt.datetime.fromisoformat(row["closesAtIso"]) <= dt.datetime.fromisoformat(row["opensAtIso"]):
+                return False
+            status, amount = row["availableFundsStatus"], row["availableFundsEur"]
+            if status == "EXHAUSTED":
+                if amount != "0.00":
+                    return False
+            elif status == "UNKNOWN":
+                if amount is not None:
+                    return False
+            elif status == "REPORTED":
+                if not isinstance(amount, str) or not re.fullmatch(r"[0-9]+\.[0-9]{2}", amount):
+                    return False
+            else:
+                return False
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return False
+    return True
+
+
 def canonical_digest(rows: list[dict[str, Any]]) -> str:
     encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
@@ -314,6 +341,7 @@ def valid_last_known_good(path: Path, canonical_url: str) -> dict[str, Any] | No
             or summary["interventionCount"] != len(codes)
             or summary.get("interventions") != codes
             or not summary_totals_valid(rows, summary)
+            or not row_semantics_valid(rows)
         ):
             return None
     except (KeyError, TypeError, ValueError, AttributeError):

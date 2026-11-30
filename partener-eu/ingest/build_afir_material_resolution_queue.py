@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from build_afir_live_funds import summary_totals_valid
+from build_afir_live_funds import row_semantics_valid, summary_totals_valid
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CORPUS = ROOT / "state" / "afir_corpus.json"
@@ -87,6 +87,7 @@ def snapshot_integrity_valid(live_funds: dict[str, Any]) -> bool:
         or summary["interventionCount"] != len(codes)
         or summary.get("interventions") != codes
         or not summary_totals_valid(rows, summary)
+        or not row_semantics_valid(rows)
     ):
         return False
     for field in ("corpusFingerprint", "sourceFingerprint", "snapshotFingerprint"):

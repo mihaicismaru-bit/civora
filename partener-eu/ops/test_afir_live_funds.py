@@ -285,6 +285,24 @@ def main() -> int:
                 assert builder.run(corpus_path, output_path, None) == 1, field
                 assert output_path.read_bytes() == bad_bytes, field
 
+            # A recomputed digest cannot legitimize contradictory session dates or status.
+            for field, value in (
+                ("closesAtLocal", "01.08.2026 09:00:00"),
+                ("opensAtIso", "2026-09-01T09:00:00+02:00"),
+                ("availableFundsStatus", "EXHAUSTED"),
+                ("availableFundsStatus", "UNKNOWN"),
+                ("availableFundsStatus", "OPEN"),
+            ):
+                corrupted = json.loads(lkg_bytes)
+                corrupted["rows"][0][field] = value
+                digest = builder.canonical_digest(corrupted["rows"])
+                corrupted["snapshotFingerprint"] = corrupted["provenance"]["snapshotFingerprint"] = digest
+                output_path.write_text(json.dumps(corrupted), encoding="utf-8")
+                bad_bytes = output_path.read_bytes()
+                assert builder.valid_last_known_good(output_path, official_url) is None, field
+                assert builder.run(corpus_path, output_path, None) == 1, field
+                assert output_path.read_bytes() == bad_bytes, field
+
             # With no LKG there is still no invented snapshot.
             output_path.unlink()
             no_lkg_status = builder.run(corpus_path, output_path, None)
