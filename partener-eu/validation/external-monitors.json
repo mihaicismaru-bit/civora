@@ -1,56 +1,57 @@
 {
   "schema_version": "1.0",
   "checkpoint": "PARTENER-EU-CIVORA-P10-0020",
-  "observed_at": "2026-11-28T13:32:22Z",
-  "validation_run_started": "2026-11-28T13:32:14Z",
+  "observed_at": "2026-11-30T19:43:04Z",
+  "validation_run_started": "2026-11-30T19:42:56Z",
   "integrity": {
     "latest_history_equal": true,
-    "latest_sha256": "13de317ead7708c955ed4aabcccd3f7b930682fad00125ff56c4fd498465abd4",
-    "history_sha256": "13de317ead7708c955ed4aabcccd3f7b930682fad00125ff56c4fd498465abd4",
-    "history_path": "validation/history/20261128T133214Z.json",
+    "latest_sha256": "df77b9a1f90ee912a46278fd3f46955713a78579c3c4d1f7921155d3721c5d8c",
+    "history_sha256": "df77b9a1f90ee912a46278fd3f46955713a78579c3c4d1f7921155d3721c5d8c",
+    "history_path": "validation/history/20261130T194256Z.json",
     "source_state_checkpoint_equal": true,
-    "source_state_sha256": "b9341ba047cfc9a532c050aa9ddb2842165efc507fb3dda3a192ac5a40157b1b",
-    "checkpoint_sha256": "b9341ba047cfc9a532c050aa9ddb2842165efc507fb3dda3a192ac5a40157b1b",
+    "source_state_sha256": "259286ffc4015e53df667f403185a721d90edb1ac559001cf7a20de4a4c95d8d",
+    "checkpoint_sha256": "259286ffc4015e53df667f403185a721d90edb1ac559001cf7a20de4a4c95d8d",
     "frontend_regression_pass": true,
     "frontend_pass": 10,
     "frontend_total": 10,
     "recovery_state_integrity": "PASS"
   },
   "source_registry": {
-    "observed_at": "2026-11-28T12:53:48.147764Z",
-    "age_seconds": 2314,
+    "observed_at": "2026-11-30T11:28:21.589786Z",
+    "age_seconds": 29683,
     "stale_after_seconds": 28800,
-    "stale": false,
+    "stale": true,
     "health": "DEGRADED",
     "summary": {
       "total": 60,
-      "pass": 36,
-      "degraded": 8,
+      "pass": 43,
+      "degraded": 1,
       "fail": 16,
       "quarantined": 17,
-      "low_information": 8,
-      "resolution_tasks_required": 1
+      "low_information": 1,
+      "resolution_tasks_required": 2
     },
     "tier_counts": {
       "T1": {
         "total": 44,
-        "pass": 30,
-        "degraded": 3,
+        "pass": 32,
+        "degraded": 1,
         "fail": 11,
         "quarantined": 12,
         "hash_changes": 2
       },
       "T1B": {
         "total": 13,
-        "pass": 5,
-        "degraded": 5,
+        "pass": 10,
+        "degraded": 0,
         "fail": 3,
         "quarantined": 3,
-        "hash_changes": 0
+        "hash_changes": 1
       }
     },
     "changed_source_ids": [
-      "SRC-MYSMIS-CALLS"
+      "SRC-MYSMIS-CALLS",
+      "SRC-OIRCENTRU-PEO"
     ],
     "missing_resolution_tasks": [],
     "unsafe_material_updates": [],
@@ -274,7 +275,7 @@
     "material_facts_auto_promoted": false
   },
   "peo_calendar": {
-    "observed_at": "2026-11-27T16:26:10.278840+00:00",
+    "observed_at": "2026-11-30T18:50:51.886284+00:00",
     "status": "OK_OFFICIAL_OIR_COPY",
     "source": "https://oirvest.ro/wp-content/uploads/Calendarul-estimativ-consolidat-al-lansarilor-de-apeluri-de-proiecte.xlsx",
     "source_class": "OFFICIAL_INSTITUTIONAL_COPY_OIR_PECU_VEST",
@@ -288,7 +289,7 @@
     "publication_policy": "candidate-state-only; web material facts are not auto-promoted on scheduled hash changes"
   },
   "mipe": {
-    "observed_at": "2026-11-27T23:48:27.962367+00:00",
+    "observed_at": "2026-11-30T17:31:09.197586+00:00",
     "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
     "source_available": false,
     "candidate_count": 1,
@@ -298,7 +299,7 @@
     "health": "PASS"
   },
   "mff_2028_2034": {
-    "observed_at": "2026-11-28T13:13:25.449583Z",
+    "observed_at": "2026-11-30T15:43:35.662057Z",
     "summary": {
       "total": 8,
       "pass": 2,
@@ -374,7 +375,7 @@
   "summary": {
     "integrity_pass": true,
     "registry_health": "DEGRADED",
-    "registry_hash_changes": 1,
+    "registry_hash_changes": 2,
     "afir_hash_changes": 1,
     "peo_calendar_changes": 0,
     "mipe_health": "PASS",
