@@ -130,7 +130,18 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         if item.get("url")
     }
     for page in fresh_pages:
-        prior_items[page["url"]] = item_from_page(page, page["observedAt"])
+        url = page["url"]
+        existing = prior_items.get(url)
+        previous_observed = parse_time(existing.get("observedAt")) if existing else None
+        if previous_observed is not None and observed < previous_observed:
+            raise ValueError(f"MIPE current observation would regress evidence: {url}")
+        if previous_observed is not None and observed == previous_observed:
+            previous_hash = existing.get("contentHash")
+            if not previous_hash or previous_hash != page.get("contentHash"):
+                raise ValueError(f"MIPE conflicting same-time evidence: {url}")
+            # Identical observation: retain the original record and provenance.
+            continue
+        prior_items[url] = item_from_page(page, page["observedAt"])
     # Evidence retention is not a presentation limit. Never silently evict LKG
     # or newly acquired identities from this legacy-compatible state/feed.
     items = list(prior_items.values())

@@ -171,6 +171,17 @@ def reconcile_with_romania_corpus(
             if previous_observed is not None and (
                 candidate_observed is None or candidate_observed < previous_observed
             ):
+                if url in current_urls:
+                    # Do not count a rejected current observation as verified.
+                    return state, False
+                continue
+            if previous_observed is not None and candidate_observed == previous_observed:
+                # Equal instants (including different UTC offsets) are replay
+                # only if the evidence digest agrees. Never pick a winner by
+                # input order, or rewrite an already verified observation.
+                previous_hash = existing.get("contentHash")
+                if not previous_hash or previous_hash != item.get("contentHash"):
+                    return state, False
                 continue
             merged[url] = item
 

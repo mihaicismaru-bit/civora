@@ -303,7 +303,72 @@ def test_reconciliation_preserves_newer_per_url_evidence() -> None:
     assert normalized["lastRun"]["currentVerifiedCount"] == 2
 
 
+def test_current_url_regression_and_same_instant_conflict_fail_closed() -> None:
+    path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", path)
+    assert spec and spec.loader
+    projector = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(projector)
+
+    for previous_time, previous_hash in (
+        ("2026-08-16T14:30:00+00:00", "a" * 64),
+        ("2026-08-16T17:08:25+03:00", "b" * 64),
+        ("2026-08-16T14:08:25+00:00", None),
+    ):
+        corpus = fresh_ro_corpus()
+        corpus["source"] = "MIPE"
+        previous = degraded_hosted_state()
+        prior = dict(previous["items"][0], url=corpus["pages"][0]["url"],
+                     observedAt=previous_time, contentHash=previous_hash)
+        previous["items"].append(prior)
+        before = json.dumps(previous, sort_keys=True)
+        try:
+            projector.build_projection(corpus, previous)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError((previous_time, previous_hash))
+        assert json.dumps(previous, sort_keys=True) == before
+        state, _ = module.normalize_state(previous, corpus, reference_time=NOW)
+        assert state["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED"
+        assert state.get("canonicalRoute") is None
+        assert state["items"][-1] == prior
+
+    # Duplicate observations within one batch must not resolve by list order.
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    corpus["lastRun"]["acceptedPages"] = 2
+    corpus["pages"].append(dict(corpus["pages"][0], contentHash="b" * 64))
+    for pages in (corpus["pages"], list(reversed(corpus["pages"]))):
+        corpus["pages"] = pages
+        previous = degraded_hosted_state()
+        try:
+            projector.build_projection(corpus, previous)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("conflicting duplicate admitted")
+        normalized, _ = module.normalize_state(previous, corpus, reference_time=NOW)
+        assert normalized.get("canonicalRoute") is None
+
+    # An equal timestamp and equal hash is idempotent even across UTC offsets.
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    previous = degraded_hosted_state()
+    prior = dict(previous["items"][0], url=corpus["pages"][0]["url"],
+                 observedAt="2026-08-16T17:08:25+03:00", contentHash="a" * 64)
+    previous["items"].append(prior)
+    projected, meta = projector.build_projection(corpus, previous)
+    assert projected["items"][-1] == prior
+    assert projector.build_projection(corpus, projected) == (projected, meta)
+    normalized, _ = module.normalize_state(previous, corpus, reference_time=NOW)
+    assert normalized["status"] == "OK"
+    assert normalized["items"][-1] == prior
+    assert normalized["lastRun"]["currentVerifiedCount"] == 1
+
+
 def main() -> int:
+    test_current_url_regression_and_same_instant_conflict_fail_closed()
     test_reconciliation_preserves_newer_per_url_evidence()
     test_observation_timestamps_fail_closed_without_relabeling()
     test_projector_rejects_unproven_current_observations()
