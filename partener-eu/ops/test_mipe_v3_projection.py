@@ -25,7 +25,7 @@ corpus = {
         "observedAt": OBS,
         "collectorVersion": "3.0",
         "sourceAvailable": True,
-        "roots": [{"root": "https://mfe.gov.ro/", "ok": True}],
+        "roots": [{"root": "https://mfe.gov.ro/", "ok": True, "status": 200, "finalUrl": "https://mfe.gov.ro/"}],
         "pagesVisited": 4,
         "acceptedPages": 1,
         "documentsObserved": 1,
