@@ -221,7 +221,62 @@ def test_projector_rejects_unproven_current_observations() -> None:
     assert projector.build_projection(corpus, state) == (state, meta)
 
 
+def test_observation_timestamps_fail_closed_without_relabeling() -> None:
+    path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", path)
+    assert spec and spec.loader
+    projector = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(projector)
+
+    invalid = (None, "bad", "2026-08-16", "2026-08-16T14:08:25")
+    for target in ("run", "page"):
+        for value in invalid:
+            corpus = fresh_ro_corpus()
+            corpus["source"] = "MIPE"
+            corpus["generatedAt"] = corpus["lastRun"]["observedAt"]
+            if target == "run":
+                corpus["lastRun"]["observedAt"] = value
+            else:
+                # A valid current page must not launder a missing historical timestamp.
+                corpus["pages"].append(dict(corpus["pages"][0], url="https://mfe.gov.ro/invalid/", observedAt=value))
+            previous = degraded_hosted_state()
+            before = json.dumps(previous, sort_keys=True)
+            assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW)
+            try:
+                projector.build_projection(corpus, previous)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError((target, value))
+            assert json.dumps(previous, sort_keys=True) == before
+
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    corpus["pages"].append(dict(corpus["pages"][0], url="https://mfe.gov.ro/future/", observedAt="2026-08-16T14:08:26+00:00"))
+    assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW)
+    try:
+        projector.build_projection(corpus, degraded_hosted_state())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("page after run admitted")
+
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    equivalent = "2026-08-16T17:08:25+03:00"
+    corpus["pages"][0]["observedAt"] = equivalent
+    previous = {"items": [], "runs": []}
+    state, meta = projector.build_projection(corpus, previous)
+    assert state["lastRun"]["currentVerifiedCount"] == 1
+    assert state["items"][0]["observedAt"] == equivalent
+    assert projector.build_projection(corpus, state) == (state, meta)
+    normalized, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert normalized["lastRun"]["currentVerifiedCount"] == 1
+    assert next(row for row in normalized["items"] if row["url"] == corpus["pages"][0]["url"])["observedAt"] == equivalent
+
+
 def main() -> int:
+    test_observation_timestamps_fail_closed_without_relabeling()
     test_projector_rejects_unproven_current_observations()
     test_fresh_ro_direct_route_wins_over_hosted_egress_failure()
     test_stale_ro_corpus_does_not_mask_hosted_failure()

@@ -8,6 +8,7 @@ product code. Replay of the same observedAt is idempotent.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,19 @@ def load_json(path: Path, fallback: dict[str, Any]) -> dict[str, Any]:
         return value if isinstance(value, dict) else fallback
     except Exception:
         return fallback
+
+
+def parse_time(value: Any) -> dt.datetime | None:
+    """Parse an explicit timezone-aware observation without inventing UTC."""
+    if not isinstance(value, str) or "T" not in value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(dt.timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def validate_corpus(corpus: dict[str, Any]) -> None:
@@ -78,16 +92,21 @@ def item_from_page(page: dict[str, Any], observed_at: str) -> dict[str, Any]:
 def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     validate_corpus(corpus)
     run = dict(corpus.get("lastRun") or {})
-    observed_at = str(run.get("observedAt") or corpus.get("generatedAt") or "")
-    if not observed_at:
-        raise ValueError("MIPE v3 corpus has no observedAt")
+    observed_at = run.get("observedAt")
+    observed = parse_time(observed_at)
+    if observed is None:
+        raise ValueError("MIPE v3 run requires timezone-aware observedAt")
+    for page in corpus.get("pages") or []:
+        page_observed = parse_time(page.get("observedAt"))
+        if page_observed is None or page_observed > observed:
+            raise ValueError("MIPE page requires valid observedAt no later than its run")
 
     # The crawler counts raw accepted page observations before it canonicalizes
     # the corpus by URL. The legacy state kept that raw counter while its items
     # dictionary was URL-deduplicated. Preserve both semantics exactly.
     fresh_pages = [
         page for page in (corpus.get("pages") or [])
-        if str(page.get("observedAt") or "") == observed_at
+        if parse_time(page.get("observedAt")) == observed
     ]
     source_available = run.get("sourceAvailable")
     if type(source_available) is not bool:
@@ -111,7 +130,7 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         if item.get("url")
     }
     for page in fresh_pages:
-        prior_items[page["url"]] = item_from_page(page, observed_at)
+        prior_items[page["url"]] = item_from_page(page, page["observedAt"])
     # Evidence retention is not a presentation limit. Never silently evict LKG
     # or newly acquired identities from this legacy-compatible state/feed.
     items = list(prior_items.values())

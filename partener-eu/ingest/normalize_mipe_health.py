@@ -30,15 +30,15 @@ def is_direct_success(row: dict) -> bool:
 
 
 def parse_time(value: Any) -> dt.datetime | None:
-    raw = str(value or "").strip()
-    if not raw:
+    """Parse an explicit timezone-aware observation without inventing UTC."""
+    if not isinstance(value, str) or "T" not in value:
         return None
     try:
-        parsed = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
         return parsed.astimezone(dt.timezone.utc)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
 
 
@@ -75,6 +75,9 @@ def fresh_authoritative_romania_corpus(
             return False
         if not page.get("textPreview"):
             return False
+        page_observed = parse_time(page.get("observedAt"))
+        if page_observed is None or page_observed > observed:
+            return False
     return True
 
 
@@ -103,7 +106,7 @@ def project_romania_items(corpus: dict) -> list[dict]:
             "kind": page.get("kind") or "OFFICIAL_UPDATE",
             "tier": "T1",
             "source": "MIPE",
-            "observedAt": page.get("observedAt") or corpus.get("lastRun", {}).get("observedAt"),
+            "observedAt": page.get("observedAt"),
             "retrievalTransport": "direct-playwright-edge-romania-v3",
             "sourceRetrievalTransport": original_transport,
             "verification": "CANONICAL_OFFICIAL_FETCH",
