@@ -168,7 +168,61 @@ def test_retention_and_output_counts_over_legacy_limit() -> None:
     assert fresh_url in {row["url"] for row in state["items"]}
 
 
+def test_projector_rejects_unproven_current_observations() -> None:
+    projector_path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    projector_spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", projector_path)
+    assert projector_spec and projector_spec.loader
+    projector = importlib.util.module_from_spec(projector_spec)
+    projector_spec.loader.exec_module(projector)
+
+    old_items = [{"url": "https://mfe.gov.ro/old/", "observedAt": "2026-08-15T14:08:25+00:00"}]
+    previous = {"items": old_items, "runs": []}
+    invalid_cases = (
+        ("false", 1, True), (1, 1, True), (None, 1, True),
+        (True, None, True), (True, "1", True), (True, True, True),
+        (True, -1, True), (True, 1.5, True), (True, 0, True),
+        (True, 1, False), (False, 1, True),
+    )
+    for available, accepted, current in invalid_cases:
+        corpus = fresh_ro_corpus()
+        corpus["source"] = "MIPE"
+        corpus["lastRun"].update(sourceAvailable=available, acceptedPages=accepted)
+        if not current:
+            corpus["pages"][0]["observedAt"] = old_items[0]["observedAt"]
+        try:
+            projector.build_projection(corpus, previous)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError((available, accepted, current))
+        assert previous == {"items": [{"url": "https://mfe.gov.ro/old/", "observedAt": "2026-08-15T14:08:25+00:00"}], "runs": []}
+
+    for available, expected in ((True, "OK_NO_NEW_RELEVANT_ITEMS"),
+                                (False, "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED")):
+        corpus = fresh_ro_corpus()
+        corpus["source"] = "MIPE"
+        corpus["lastRun"].update(sourceAvailable=available, acceptedPages=0)
+        corpus["pages"][0]["observedAt"] = old_items[0]["observedAt"]
+        state, meta = projector.build_projection(corpus, previous)
+        assert state["status"] == meta["status"] == expected
+        assert state["lastRun"]["parsedRelevantCount"] == state["lastRun"]["currentVerifiedCount"] == 0
+        assert state["lastRun"]["publishedItemCount"] == meta["itemCount"] == 1
+        assert state["items"] == old_items
+
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    corpus["lastRun"]["acceptedPages"] = 3
+    corpus["pages"].append(dict(corpus["pages"][0]))
+    state, meta = projector.build_projection(corpus, previous)
+    assert state["status"] == "OK"
+    assert state["lastRun"]["parsedRelevantCount"] == 3
+    assert state["lastRun"]["currentVerifiedCount"] == 1
+    assert state["lastRun"]["publishedItemCount"] == meta["itemCount"] == 2
+    assert projector.build_projection(corpus, state) == (state, meta)
+
+
 def main() -> int:
+    test_projector_rejects_unproven_current_observations()
     test_fresh_ro_direct_route_wins_over_hosted_egress_failure()
     test_stale_ro_corpus_does_not_mask_hosted_failure()
     test_untrusted_ro_page_fails_closed()

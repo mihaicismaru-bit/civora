@@ -89,11 +89,21 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         page for page in (corpus.get("pages") or [])
         if str(page.get("observedAt") or "") == observed_at
     ]
-    reported_accepted = int(run.get("acceptedPages") or len(fresh_pages))
-    if reported_accepted < len(fresh_pages):
+    source_available = run.get("sourceAvailable")
+    if type(source_available) is not bool:
+        raise ValueError("MIPE sourceAvailable must be a boolean")
+    reported_accepted = run.get("acceptedPages")
+    if type(reported_accepted) is not int or reported_accepted < 0:
+        raise ValueError("MIPE acceptedPages must be a nonnegative integer")
+    fresh_urls = {page["url"] for page in fresh_pages}
+    if reported_accepted < len(fresh_urls):
         raise ValueError(
-            f"MIPE acceptedPages lower than unique fresh pages: {reported_accepted} < {len(fresh_pages)}"
+            f"MIPE acceptedPages lower than unique fresh pages: {reported_accepted} < {len(fresh_urls)}"
         )
+    if reported_accepted and not fresh_urls:
+        raise ValueError("MIPE acceptedPages positive without current page evidence")
+    if not source_available and (reported_accepted or fresh_urls):
+        raise ValueError("MIPE unavailable source cannot admit current page evidence")
 
     prior_items = {
         item.get("url"): item
@@ -106,8 +116,7 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
     # or newly acquired identities from this legacy-compatible state/feed.
     items = list(prior_items.values())
 
-    source_available = bool(run.get("sourceAvailable"))
-    if source_available and reported_accepted:
+    if source_available and fresh_urls:
         status = "OK"
     elif source_available:
         status = "OK_NO_NEW_RELEVANT_ITEMS"
@@ -124,6 +133,8 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         "sourceAvailable": source_available,
         "candidateCount": int(run.get("pagesVisited") or 0),
         "parsedRelevantCount": reported_accepted,
+        "currentVerifiedCount": len(fresh_urls),
+        "publishedItemCount": len(items),
         "documentCount": int(run.get("documentsObserved") or 0),
         "transport": run.get("transport") or "playwright-edge-direct-romania-v3",
         "runtimeSeconds": run.get("runtimeSeconds"),
@@ -182,7 +193,7 @@ def main() -> int:
         "status": state["status"],
         "observedAt": state["lastRun"]["observedAt"],
         "acceptedPages": state["lastRun"]["parsedRelevantCount"],
-        "freshUniquePages": sum(1 for item in (corpus.get("pages") or []) if str(item.get("observedAt") or "") == state["lastRun"]["observedAt"]),
+        "freshUniquePages": state["lastRun"]["currentVerifiedCount"],
         "items": len(state.get("items") or []),
         "corpusPages": meta["corpusPages"],
         "corpusDocuments": meta["corpusDocuments"],
