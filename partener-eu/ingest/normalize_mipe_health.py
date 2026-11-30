@@ -162,7 +162,17 @@ def reconcile_with_romania_corpus(
             merged[str(item["url"])] = item
     for item in project_romania_items(corpus):
         if item.get("url"):
-            merged[str(item["url"])] = item
+            url = str(item["url"])
+            existing = merged.get(url)
+            previous_observed = parse_time(existing.get("observedAt")) if existing else None
+            candidate_observed = parse_time(item.get("observedAt"))
+            # A fresh corpus can contain older LKG for this URL. A current
+            # observation elsewhere does not authorize downgrading that item.
+            if previous_observed is not None and (
+                candidate_observed is None or candidate_observed < previous_observed
+            ):
+                continue
+            merged[url] = item
 
     roots = []
     for row in corpus_run.get("roots") or []:

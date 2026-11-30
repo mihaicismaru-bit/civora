@@ -275,7 +275,36 @@ def test_observation_timestamps_fail_closed_without_relabeling() -> None:
     assert next(row for row in normalized["items"] if row["url"] == corpus["pages"][0]["url"])["observedAt"] == equivalent
 
 
+def test_reconciliation_preserves_newer_per_url_evidence() -> None:
+    corpus = fresh_ro_corpus()
+    historical = dict(corpus["pages"][0], url="https://mfe.gov.ro/shared/",
+                      observedAt="2026-08-15T14:08:25+00:00", contentHash="b" * 64)
+    corpus["pages"].append(historical)
+    state = degraded_hosted_state()
+    newer = dict(state["items"][0], url=historical["url"],
+                 observedAt="2026-08-16T14:30:00+00:00", contentHash="c" * 64)
+    state["items"].append(newer)
+    normalized, changed = module.normalize_state(state, corpus, reference_time=NOW)
+    assert changed
+    by_url = {row["url"]: row for row in normalized["items"]}
+    assert by_url[historical["url"]] == newer
+    assert normalized["lastRun"]["currentVerifiedCount"] == 1
+    assert normalized["lastRun"]["publishedItemCount"] == len(by_url) == 3
+
+    # A genuinely newer observation of the same URL is still admitted.
+    corpus["pages"][1]["observedAt"] = corpus["lastRun"]["observedAt"]
+    corpus["lastRun"]["acceptedPages"] = 2
+    state = degraded_hosted_state()
+    state["items"].append(dict(newer, observedAt="2026-08-16T13:00:00+00:00"))
+    normalized, changed = module.normalize_state(state, corpus, reference_time=NOW)
+    assert changed
+    by_url = {row["url"]: row for row in normalized["items"]}
+    assert by_url[historical["url"]]["contentHash"] == historical["contentHash"]
+    assert normalized["lastRun"]["currentVerifiedCount"] == 2
+
+
 def main() -> int:
+    test_reconciliation_preserves_newer_per_url_evidence()
     test_observation_timestamps_fail_closed_without_relabeling()
     test_projector_rejects_unproven_current_observations()
     test_fresh_ro_direct_route_wins_over_hosted_egress_failure()
