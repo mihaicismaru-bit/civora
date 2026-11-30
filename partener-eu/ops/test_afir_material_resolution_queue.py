@@ -210,6 +210,7 @@ def main() -> int:
         "negative_row_amount", "missing_row_amount", "bool_row_count", "upper_path",
         "missing_session_date", "inverted_session", "iso_local_mismatch",
         "exhausted_nonzero", "unknown_nonnull", "invented_status", "missing_status",
+        "dst_gap", "dst_fold",
     ):
         bad = copy.deepcopy(live_funds)
         bad_corpus = copy.deepcopy(counter_corpus)
@@ -282,7 +283,8 @@ def main() -> int:
             ).encode("utf-8")).hexdigest()
             bad["snapshotFingerprint"] = bad["provenance"]["snapshotFingerprint"] = digest
         elif name in ("missing_session_date", "inverted_session", "iso_local_mismatch",
-                      "exhausted_nonzero", "unknown_nonnull", "invented_status", "missing_status"):
+                      "exhausted_nonzero", "unknown_nonnull", "invented_status", "missing_status",
+                      "dst_gap", "dst_fold"):
             row = bad["rows"][0]
             if name == "missing_session_date":
                 row.pop("opensAtLocal")
@@ -291,6 +293,10 @@ def main() -> int:
                            closesAtIso="2026-08-31T09:00:00+03:00")
             elif name == "iso_local_mismatch":
                 row["opensAtIso"] = "2026-09-01T09:00:00+02:00"
+            elif name == "dst_gap":
+                row.update(opensAtLocal="29.03.2026 03:30:00", opensAtIso="2026-03-29T03:30:00+02:00")
+            elif name == "dst_fold":
+                row.update(opensAtLocal="25.10.2026 03:30:00", opensAtIso="2026-10-25T03:30:00+03:00")
             elif name == "missing_status":
                 row.pop("availableFundsStatus")
             else:

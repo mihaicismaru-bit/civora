@@ -138,6 +138,9 @@ def parse_int(value: str) -> int:
 def parse_local_datetime(value: str) -> tuple[str, str]:
     raw = clean_cell(value)
     parsed = dt.datetime.strptime(raw, "%d.%m.%Y %H:%M:%S").replace(tzinfo=BUCHAREST)
+    # An offset-free wall clock cannot identify a unique instant in a DST gap/fold.
+    if parsed.utcoffset() != parsed.replace(fold=1).utcoffset():
+        raise ValueError(f"ambiguous or nonexistent AFIR local datetime: {raw!r}")
     return raw, parsed.isoformat()
 
 

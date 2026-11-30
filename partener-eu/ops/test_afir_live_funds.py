@@ -139,6 +139,8 @@ def main() -> int:
             FIXTURE.replace("<td>6</td>", "<td>6</td><td>unexpected</td>", 1),
             FIXTURE.replace("31.10.2026 15:59:59", "31.08.2026 15:59:59", 1),
             FIXTURE.replace("31.10.2026 15:59:59", "01.09.2026 09:00:00", 1),
+            FIXTURE.replace("01.09.2026 09:00:00", "29.03.2026 03:30:00", 1),
+            FIXTURE.replace("31.10.2026 15:59:59", "25.10.2026 03:30:00", 1),
         )
         for malformed in malformed_candidates:
             assert malformed != FIXTURE
@@ -302,6 +304,26 @@ def main() -> int:
                 assert builder.valid_last_known_good(output_path, official_url) is None, field
                 assert builder.run(corpus_path, output_path, None) == 1, field
                 assert output_path.read_bytes() == bad_bytes, field
+
+            for local, iso in (("29.03.2026 03:30:00", "2026-03-29T03:30:00+02:00"),
+                               ("25.10.2026 03:30:00", "2026-10-25T03:30:00+03:00")):
+                corrupted = json.loads(lkg_bytes)
+                corrupted["rows"][0].update(opensAtLocal=local, opensAtIso=iso)
+                # Keep chronology valid so rejection specifically exercises DST ambiguity.
+                corrupted["rows"][0].update(closesAtLocal="31.10.2026 15:59:59",
+                                            closesAtIso="2026-10-31T15:59:59+02:00")
+                digest = builder.canonical_digest(corrupted["rows"])
+                corrupted["snapshotFingerprint"] = corrupted["provenance"]["snapshotFingerprint"] = digest
+                output_path.write_text(json.dumps(corrupted), encoding="utf-8")
+                bad_bytes = output_path.read_bytes()
+                assert builder.valid_last_known_good(output_path, official_url) is None, local
+                assert builder.run(corpus_path, output_path, None) == 1, local
+                assert output_path.read_bytes() == bad_bytes, local
+            for local, iso in (("29.03.2026 02:59:59", "2026-03-29T02:59:59+02:00"),
+                               ("29.03.2026 04:00:00", "2026-03-29T04:00:00+03:00"),
+                               ("25.10.2026 02:59:59", "2026-10-25T02:59:59+03:00"),
+                               ("25.10.2026 04:00:00", "2026-10-25T04:00:00+02:00")):
+                assert builder.parse_local_datetime(local) == (local, iso)
 
             # With no LKG there is still no invented snapshot.
             output_path.unlink()
