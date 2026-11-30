@@ -421,10 +421,20 @@ def test_sha256_syntax_is_required_for_admitted_evidence() -> None:
                 corpus["documents"] = [{"url": "https://mfe.gov.ro/guide.pdf", "sha256": value}]
             previous = degraded_hosted_state()
             before = json.dumps(previous, sort_keys=True)
+            corpus_before = json.dumps(corpus, sort_keys=True)
             assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW), (target, value)
-            normalized, _ = module.normalize_state(previous, corpus, reference_time=NOW)
+            # normalize_state intentionally updates hosted health metadata in
+            # place. Its rejection contract preserves evidence, not all health
+            # fields. Use an independent fixture for the pure projector.
+            hosted = json.loads(before)
+            hosted["lastRun"]["currentVerifiedCount"] = 0
+            normalized, _ = module.normalize_state(hosted, corpus, reference_time=NOW)
             assert normalized.get("canonicalRoute") is None
             assert normalized["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED"
+            assert normalized["lastRun"]["sourceAvailable"] is False
+            assert normalized["lastRun"]["currentVerifiedCount"] == 0
+            assert normalized["items"] == previous["items"]
+            assert json.dumps(corpus, sort_keys=True) == corpus_before
             try:
                 projector.build_projection(corpus, previous)
             except ValueError:
@@ -432,6 +442,7 @@ def test_sha256_syntax_is_required_for_admitted_evidence() -> None:
             else:
                 raise AssertionError((target, value))
             assert json.dumps(previous, sort_keys=True) == before
+            assert json.dumps(corpus, sort_keys=True) == corpus_before
 
     corpus = fresh_ro_corpus()
     corpus["source"] = "MIPE"
