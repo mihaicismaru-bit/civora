@@ -26,7 +26,7 @@ ROMANIA_CORPUS_MAX_AGE_HOURS = 4.0
 
 
 def is_direct_success(row: dict) -> bool:
-    return bool(row.get("ok")) and str(row.get("transport") or "").startswith("direct")
+    return isinstance(row, dict) and row.get("ok") is True and str(row.get("transport") or "").startswith("direct")
 
 
 def parse_time(value: Any) -> dt.datetime | None:
@@ -54,7 +54,12 @@ def fresh_authoritative_romania_corpus(
         return False
     if run.get("collectorVersion") != "3.0" or run.get("sourceAvailable") is not True:
         return False
-    if not any(row.get("ok") for row in run.get("roots") or []):
+    roots = run.get("roots")
+    if not isinstance(roots, list) or not roots:
+        return False
+    if any(not isinstance(row, dict) or type(row.get("ok")) is not bool for row in roots):
+        return False
+    if not any(row["ok"] is True for row in roots):
         return False
 
     observed = parse_time(run.get("observedAt"))
@@ -189,9 +194,9 @@ def reconcile_with_romania_corpus(
     for row in corpus_run.get("roots") or []:
         roots.append({
             "target": row.get("root") or row.get("target"),
-            "ok": bool(row.get("ok")),
+            "ok": row["ok"],
             "transport": "direct-playwright-edge-romania-v3",
-            "verification": "CANONICAL_OFFICIAL_FETCH" if row.get("ok") else None,
+            "verification": "CANONICAL_OFFICIAL_FETCH" if row["ok"] is True else None,
             "finalUrl": row.get("finalUrl"),
             "status": row.get("status"),
             "error": row.get("error"),
@@ -251,7 +256,7 @@ def normalize_state(
     roots = run.get("roots") or []
     items = state.get("items") or []
 
-    priority_rows = [row for row in roots if row.get("target") == PDDS_PRIORITY_SEED]
+    priority_rows = [row for row in roots if isinstance(row, dict) and row.get("target") == PDDS_PRIORITY_SEED]
     priority_ok = any(is_direct_success(row) for row in priority_rows)
     primary_root_ok = any(is_direct_success(row) for row in roots)
 

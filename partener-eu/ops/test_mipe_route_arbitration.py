@@ -367,7 +367,38 @@ def test_current_url_regression_and_same_instant_conflict_fail_closed() -> None:
     assert normalized["lastRun"]["currentVerifiedCount"] == 1
 
 
+def test_root_success_requires_explicit_boolean() -> None:
+    for value in ("false", "true", 1, 0, None, [], {}, False):
+        corpus = fresh_ro_corpus()
+        corpus["lastRun"]["roots"][0]["ok"] = value
+        assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW), value
+        normalized, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+        assert normalized.get("canonicalRoute") is None, value
+        assert normalized["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED", value
+
+        hosted = degraded_hosted_state()
+        hosted["lastRun"]["roots"][0]["ok"] = value
+        normalized, _ = module.normalize_state(hosted, reference_time=NOW)
+        assert normalized["lastRun"]["prioritySeedAvailable"] is False, value
+        assert normalized["lastRun"]["primaryOfficialRootAvailable"] is False, value
+
+    for malformed in (None, {}, "roots", [], [None], [{"ok": "false"}]):
+        corpus = fresh_ro_corpus()
+        corpus["lastRun"]["roots"] = malformed
+        assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW), malformed
+
+    corpus = fresh_ro_corpus()
+    corpus["lastRun"]["roots"].append({"ok": "false", "root": "https://mfe.gov.ro/other/"})
+    assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW)
+    corpus["lastRun"]["roots"][1]["ok"] = False
+    normalized, changed = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert changed and normalized["status"] == "OK"
+    assert normalized["lastRun"]["roots"][1]["ok"] is False
+    assert normalized["lastRun"]["roots"][1]["verification"] is None
+
+
 def main() -> int:
+    test_root_success_requires_explicit_boolean()
     test_current_url_regression_and_same_instant_conflict_fail_closed()
     test_reconciliation_preserves_newer_per_url_evidence()
     test_observation_timestamps_fail_closed_without_relabeling()
