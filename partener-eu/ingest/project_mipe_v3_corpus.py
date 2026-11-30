@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -56,13 +57,17 @@ def validate_corpus(corpus: dict[str, Any]) -> None:
             raise ValueError(f"unverified MIPE page rejected: {url}")
         if not page.get("textPreview"):
             raise ValueError(f"MIPE page without textPreview rejected: {url}")
+        digest = page.get("contentHash")
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError(f"invalid MIPE page hash: {url}")
     for doc in corpus.get("documents") or []:
-        if not doc.get("sha256"):
+        digest = doc.get("sha256")
+        if digest is None or digest == "":
             continue
         url = str(doc.get("url") or "")
         if not url.startswith("https://mfe.gov.ro/"):
             raise ValueError(f"non-official MIPE document rejected: {url}")
-        if len(str(doc.get("sha256"))) != 64:
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
             raise ValueError(f"invalid MIPE document hash: {url}")
 
 

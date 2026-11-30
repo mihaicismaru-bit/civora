@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -80,8 +81,19 @@ def fresh_authoritative_romania_corpus(
             return False
         if not page.get("textPreview"):
             return False
+        digest = page.get("contentHash")
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            return False
         page_observed = parse_time(page.get("observedAt"))
         if page_observed is None or page_observed > observed:
+            return False
+    for doc in corpus.get("documents") or []:
+        digest = doc.get("sha256")
+        if digest is None or digest == "":
+            continue
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            return False
+        if not str(doc.get("url") or "").startswith("https://mfe.gov.ro/"):
             return False
     return True
 

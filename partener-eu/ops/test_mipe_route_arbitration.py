@@ -397,7 +397,55 @@ def test_root_success_requires_explicit_boolean() -> None:
     assert normalized["lastRun"]["roots"][1]["verification"] is None
 
 
+def test_sha256_syntax_is_required_for_admitted_evidence() -> None:
+    path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", path)
+    assert spec and spec.loader
+    projector = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(projector)
+
+    invalid = ("g" * 64, "a" * 63, "a" * 65, "A" * 64, "a" * 64 + "\n",
+               10 ** 63, False, [], {})
+    for target in ("current", "historical", "document"):
+        values = invalid + (None, "") if target != "document" else invalid
+        for value in values:
+            corpus = fresh_ro_corpus()
+            corpus["source"] = "MIPE"
+            if target == "current":
+                corpus["pages"][0]["contentHash"] = value
+            elif target == "historical":
+                corpus["pages"].append(dict(corpus["pages"][0],
+                    url="https://mfe.gov.ro/old/", observedAt="2026-08-15T14:08:25+00:00",
+                    contentHash=value))
+            else:
+                corpus["documents"] = [{"url": "https://mfe.gov.ro/guide.pdf", "sha256": value}]
+            previous = degraded_hosted_state()
+            before = json.dumps(previous, sort_keys=True)
+            assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW), (target, value)
+            normalized, _ = module.normalize_state(previous, corpus, reference_time=NOW)
+            assert normalized.get("canonicalRoute") is None
+            assert normalized["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED"
+            try:
+                projector.build_projection(corpus, previous)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError((target, value))
+            assert json.dumps(previous, sort_keys=True) == before
+
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    corpus["documents"] = [
+        {"url": "https://mfe.gov.ro/guide.pdf", "sha256": "0123456789abcdef" * 4},
+        {"url": "https://mfe.gov.ro/discovery.pdf", "sha256": None},
+    ]
+    assert module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW)
+    state, meta = projector.build_projection(corpus, degraded_hosted_state())
+    assert projector.build_projection(corpus, state) == (state, meta)
+
+
 def main() -> int:
+    test_sha256_syntax_is_required_for_admitted_evidence()
     test_root_success_requires_explicit_boolean()
     test_current_url_regression_and_same_instant_conflict_fail_closed()
     test_reconciliation_preserves_newer_per_url_evidence()
