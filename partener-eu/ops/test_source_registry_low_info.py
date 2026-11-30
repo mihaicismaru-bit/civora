@@ -300,3 +300,75 @@ for phase, mode in copy_cases:
             }, (phase, mode)
 
 print("PASS source-resolution copy integrity regression (8 scenarios)")
+
+
+# Synthetic replay patterned on the 2026-11-30 census: 60 registered
+# sources, 20 OPEN tasks, only two flagged and one pending source unavailable.
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    original = (module.REGISTRY, module.STATE, module.TASK_DIR,
+                module.REVIEWED_BASELINES, module.fetch_source)
+    try:
+        module.REGISTRY = root / "registry.json"
+        module.STATE = root / "state.json"
+        module.TASK_DIR = root / "tasks"
+        module.REVIEWED_BASELINES = root / "reviewed.json"
+        module.TASK_DIR.mkdir()
+        sources = [
+            {"id": f"SRC-REPLAY-{i:02}", "tier": "T1", "class": "official",
+             "url": f"https://example.invalid/{i}", "material_fact_use": True}
+            for i in range(60)
+        ]
+        module.REGISTRY.write_text(json.dumps({"sources": sources}), encoding="utf-8")
+        old_rows, expected = [], {}
+        for i, src in enumerate(sources):
+            sid = src["id"]
+            baseline, candidate = f"{i + 1:064x}", f"{i + 101:064x}"
+            failed = i == 19
+            row = {"id": sid, "resolution_task_required": i < 2,
+                   "semantic_chars": 500, "bytes": 8000, "health": "FAIL" if failed else "PASS"}
+            if failed:
+                row["last_known_semantic_sha256"] = candidate
+                row["consecutive_failures"] = 3
+            else:
+                row["semantic_sha256"] = candidate
+            old_rows.append(row)
+            if i < 20:
+                module.write_resolution_task(src, baseline, candidate, "2026-11-29T00:00:00Z")
+                expected[sid] = (baseline, candidate)
+        module.STATE.write_text(json.dumps({"sources": old_rows}), encoding="utf-8")
+        failed_id = sources[19]["id"]
+        failed_task = module.TASK_DIR / f"{failed_id}.json"
+        failed_bytes = failed_task.read_bytes()
+
+        def fetch_snapshot(src):
+            i = int(src["id"].rsplit("-", 1)[1])
+            if i == 19:
+                raise OSError("synthetic transport unavailable")
+            return {"ok": True, "semantic_sha256": f"{i + 101:064x}",
+                    "semantic_chars": 500, "bytes": 8000, "content_quality_ok": True}
+
+        module.fetch_source = fetch_snapshot
+        for _ in range(2):
+            module.main()
+            projected = json.loads(module.STATE.read_text(encoding="utf-8"))
+            assert projected["summary"]["total"] == 60
+            assert projected["summary"]["resolution_tasks_required"] == 20
+            assert projected["summary"]["fail"] == 1
+            rows = {r["id"]: r for r in projected["sources"]}
+            assert {sid for sid, row in rows.items() if row["resolution_task_required"]} == set(expected)
+            assert all(row["publish_material_fact_update"] is False for row in rows.values())
+            assert rows[failed_id]["health"] == "FAIL"
+            assert rows[failed_id]["last_known_semantic_sha256"] == expected[failed_id][0]
+            assert failed_task.read_bytes() == failed_bytes
+            for sid, hashes in expected.items():
+                assert module.pending_resolution_task(sid) == ("OPEN", hashes)
+                if sid != failed_id:
+                    assert rows[sid]["last_known_semantic_sha256"] == hashes[0]
+                    assert rows[sid]["semantic_hash_changed"] is False
+            assert len(list(module.TASK_DIR.glob("*.json"))) == 20
+    finally:
+        (module.REGISTRY, module.STATE, module.TASK_DIR,
+         module.REVIEWED_BASELINES, module.fetch_source) = original
+
+print("PASS source-resolution census-shaped replay (60 sources, 20 OPEN, repeated and failed transport)")
