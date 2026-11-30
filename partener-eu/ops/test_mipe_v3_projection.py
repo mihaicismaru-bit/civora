@@ -124,4 +124,44 @@ except ValueError:
 else:
     raise AssertionError("non-official corpus page must fail closed")
 
+# Historical handoffs must not replace a more recent v3 run, even when
+# per-URL checks cannot detect a regression (disjoint or empty observations).
+import copy
+
+for mode in ("disjoint", "empty", "unavailable"):
+    old = copy.deepcopy(corpus)
+    old["lastRun"]["observedAt"] = OLD
+    old["pages"] = [dict(old["pages"][1], observedAt=OLD)]
+    if mode != "disjoint":
+        old["pages"] = []
+        old["lastRun"]["acceptedPages"] = 0
+    if mode == "unavailable":
+        old["lastRun"]["sourceAvailable"] = False
+        old["lastRun"]["roots"][0]["ok"] = False
+    before_state = copy.deepcopy(state)
+    before_corpus = copy.deepcopy(old)
+    try:
+        module.build_projection(old, state)
+    except ValueError as exc:
+        assert "run chronology" in str(exc), (mode, exc)
+    else:
+        raise AssertionError(("historical v3 replay admitted", mode))
+    assert state == before_state and old == before_corpus
+
+# Same-run replay is still deterministic, and a genuinely newer v3 run
+# can advance the watermark.
+assert module.build_projection(corpus, state) == (state, meta)
+later = copy.deepcopy(corpus)
+later_obs = "2026-08-22T14:00:00+00:00"
+later["lastRun"]["observedAt"] = later_obs
+later["pages"][0]["observedAt"] = later_obs
+advanced, advanced_meta = module.build_projection(later, state)
+assert advanced["lastRun"]["observedAt"] == advanced_meta["asOf"] == later_obs
+assert len(advanced["items"]) == len(state["items"])
+
+# Existing hosted attempt chronology is not a v3 acquisition watermark.
+hosted = copy.deepcopy(previous)
+hosted["lastRun"] = {"observedAt": later_obs, "sourceAvailable": False}
+assert module.build_projection(corpus, hosted) == (state, meta)
+
 print("MIPE v3 corpus projection regression: PASS")
