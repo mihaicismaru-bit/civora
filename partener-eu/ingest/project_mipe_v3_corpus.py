@@ -101,6 +101,14 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
     observed = parse_time(observed_at)
     if observed is None:
         raise ValueError("MIPE v3 run requires timezone-aware observedAt")
+    # A replay of an older v3 handoff cannot replace newer v3 run health,
+    # even when its URLs are disjoint or the older run found no new pages.
+    # A newer hosted attempt is a different route and is not this watermark.
+    previous_run = previous_state.get("lastRun") or {}
+    if previous_run.get("collectorVersion") == "3.0":
+        previous_observed = parse_time(previous_run.get("observedAt"))
+        if previous_observed is None or observed < previous_observed:
+            raise ValueError("MIPE v3 handoff would regress or cannot establish run chronology")
     for page in corpus.get("pages") or []:
         page_observed = parse_time(page.get("observedAt"))
         if page_observed is None or page_observed > observed:
