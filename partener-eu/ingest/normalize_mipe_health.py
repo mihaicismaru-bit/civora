@@ -51,7 +51,7 @@ def fresh_authoritative_romania_corpus(
 ) -> bool:
     """Return True only for fresh, direct, provenance-safe Windows v3 evidence."""
     run = corpus.get("lastRun") or {}
-    if corpus.get("schemaVersion") != 3 or corpus.get("status") != "PASS":
+    if corpus.get("schemaVersion") != 3 or corpus.get("source") != "MIPE" or corpus.get("status") != "PASS":
         return False
     if run.get("collectorVersion") != "3.0" or run.get("sourceAvailable") is not True:
         return False
@@ -60,6 +60,18 @@ def fresh_authoritative_romania_corpus(
         return False
     if any(not isinstance(row, dict) or type(row.get("ok")) is not bool for row in roots):
         return False
+    for root in roots:
+        if root["ok"] is not True:
+            continue
+        target = root.get("root") or root.get("target")
+        final = root.get("finalUrl")
+        status = root.get("status")
+        if (
+            not isinstance(target, str) or not target.startswith("https://mfe.gov.ro/")
+            or not isinstance(final, str) or not final.startswith("https://mfe.gov.ro/")
+            or type(status) is not int or not 200 <= status < 300
+        ):
+            return False
     if not any(row["ok"] is True for row in roots):
         return False
 

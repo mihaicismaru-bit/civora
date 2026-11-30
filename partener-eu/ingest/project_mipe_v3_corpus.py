@@ -122,6 +122,18 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         for root in roots
     ):
         raise ValueError("MIPE root evidence must contain explicit boolean ok values")
+    for root in roots:
+        if root["ok"] is not True:
+            continue
+        target = root.get("root") or root.get("target")
+        final = root.get("finalUrl")
+        status = root.get("status")
+        if (
+            not isinstance(target, str) or not target.startswith("https://mfe.gov.ro/")
+            or not isinstance(final, str) or not final.startswith("https://mfe.gov.ro/")
+            or type(status) is not int or not 200 <= status < 300
+        ):
+            raise ValueError("MIPE successful root requires official target, final URL and HTTP 2xx")
     direct_success_count = sum(1 for root in roots if root["ok"] is True)
     if source_available != (direct_success_count > 0):
         raise ValueError("MIPE sourceAvailable contradicts root evidence")

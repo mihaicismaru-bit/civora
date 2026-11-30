@@ -35,6 +35,7 @@ def degraded_hosted_state() -> dict:
 def fresh_ro_corpus() -> dict:
     return {
         "schemaVersion": 3,
+        "source": "MIPE",
         "status": "PASS",
         "lastRun": {
             "observedAt": "2026-08-16T14:08:25+00:00",
@@ -506,7 +507,55 @@ def test_sha256_syntax_is_required_for_admitted_evidence() -> None:
     assert projector.build_projection(corpus, state) == (state, meta)
 
 
+def test_successful_root_requires_official_http_evidence_and_source_identity() -> None:
+    path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", path)
+    assert spec and spec.loader
+    projector = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(projector)
+
+    cases = (
+        ("source", None), ("source", "OTHER"),
+        ("root", None), ("root", "https://example.com/"),
+        ("root", "https://mfe.gov.ro.example.com/"),
+        ("finalUrl", None), ("finalUrl", "https://example.com/"),
+        ("finalUrl", "https://mfe.gov.ro.example.com/"),
+        ("status", None), ("status", 0), ("status", 403),
+        ("status", 302), ("status", "200"), ("status", True),
+    )
+    for field, value in cases:
+        corpus = fresh_ro_corpus()
+        if field == "source":
+            corpus[field] = value
+        else:
+            corpus["lastRun"]["roots"][0][field] = value
+        original = json.dumps(corpus, sort_keys=True)
+        prior = degraded_hosted_state()
+        prior_before = json.dumps(prior, sort_keys=True)
+        assert not module.fresh_authoritative_romania_corpus(corpus, reference_time=NOW), (field, value)
+        normalized, _ = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+        assert normalized.get("canonicalRoute") is None
+        assert normalized["status"] == "DEGRADED_LAST_KNOWN_GOOD_PRESERVED"
+        assert normalized["items"] == prior["items"]
+        try:
+            projector.build_projection(corpus, prior)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError((field, value))
+        assert json.dumps(prior, sort_keys=True) == prior_before
+        assert json.dumps(corpus, sort_keys=True) == original
+
+    corpus = fresh_ro_corpus()
+    state, meta = projector.build_projection(corpus, degraded_hosted_state())
+    assert state["lastRun"]["directSuccessCount"] == 1
+    assert projector.build_projection(corpus, state) == (state, meta)
+    normalized, changed = module.normalize_state(degraded_hosted_state(), corpus, reference_time=NOW)
+    assert changed and normalized["status"] == "OK"
+
+
 def main() -> int:
+    test_successful_root_requires_official_http_evidence_and_source_identity()
     test_sha256_syntax_is_required_for_admitted_evidence()
     test_root_success_requires_explicit_boolean()
     test_direct_projector_root_evidence_is_fail_closed()
