@@ -118,6 +118,10 @@ def main() -> int:
         {"interventionCode": "DR-14", "sector": "ACHIZIȚII SIMPLE", "availableFundsEur": "0.00"},
         {"interventionCode": "DR-18", "sector": "FLORICULTURĂ", "availableFundsEur": "300.00"},
     ]
+    # Full monetary/count shape from the producer; unknown values stay null.
+    for row in rows:
+        row.update(sessionAllocationEur="1000.00", submissionCeilingEur="2000.00",
+                   submittedPublicValueEur=None, submittedProjectCount=2)
     snapshot_fingerprint = hashlib.sha256(json.dumps(
         rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")).hexdigest()
@@ -156,6 +160,11 @@ def main() -> int:
             "rowCount": 5,
             "interventionCount": 2,
             "interventions": ["DR-14", "DR-18"],
+            "sessionAllocationTotalEur": "5000.00",
+            "submissionCeilingTotalEur": "10000.00",
+            "submittedPublicValueTotalEur": None,
+            "availableFundsTotalEur": "600.00",
+            "submittedProjectCount": 10,
         },
     }
     resolved, _ = run_builder(counter_corpus, live_funds)
@@ -193,6 +202,9 @@ def main() -> int:
         "different_corpus_observation", "missing_corpus_observation",
         "invalid_observation_timestamp", "naive_observation_timestamp",
         "generation_before_observation", "missing_generation_timestamp",
+        "wrong_allocation", "wrong_ceiling", "unknown_as_zero", "wrong_available",
+        "wrong_project_count", "bool_project_count", "missing_total",
+        "negative_row_amount", "missing_row_amount", "bool_row_count", "upper_path",
     ):
         bad = copy.deepcopy(live_funds)
         bad_corpus = copy.deepcopy(counter_corpus)
@@ -239,6 +251,34 @@ def main() -> int:
             bad["generatedAt"] = "2026-09-22T16:28:38+00:00"
         elif name == "missing_generation_timestamp":
             bad.pop("generatedAt")
+        elif name in ("wrong_allocation", "wrong_ceiling", "unknown_as_zero", "wrong_available", "wrong_project_count", "bool_project_count", "missing_total"):
+            field, value = {
+                "wrong_allocation": ("sessionAllocationTotalEur", "1.00"),
+                "wrong_ceiling": ("submissionCeilingTotalEur", "1.00"),
+                "unknown_as_zero": ("submittedPublicValueTotalEur", "0.00"),
+                "wrong_available": ("availableFundsTotalEur", "1.00"),
+                "wrong_project_count": ("submittedProjectCount", 11),
+                "bool_project_count": ("submittedProjectCount", True),
+                "missing_total": ("availableFundsTotalEur", None),
+            }[name]
+            if name == "missing_total":
+                bad["summary"].pop(field)
+            else:
+                bad["summary"][field] = value
+        elif name in ("negative_row_amount", "missing_row_amount", "bool_row_count"):
+            if name == "negative_row_amount":
+                bad["rows"][0]["availableFundsEur"] = "-1.00"
+            elif name == "missing_row_amount":
+                bad["rows"][0].pop("submissionCeilingEur")
+            else:
+                bad["rows"][0]["submittedProjectCount"] = True
+            digest = hashlib.sha256(json.dumps(
+                bad["rows"], ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")).hexdigest()
+            bad["snapshotFingerprint"] = bad["provenance"]["snapshotFingerprint"] = digest
+        elif name == "upper_path":
+            bad["canonicalUrl"] = "https://www.afir.ro/FINANTARE/CONTOR-FONDURI-DISPONIBILE/"
+            bad_corpus["items"][0]["url"] = bad["canonicalUrl"]
         rejected, _ = run_builder(bad_corpus, bad)
         assert rejected["summary"]["unresolvedCount"] == 1, name
         assert rejected["items"][0]["status"] == "OPEN", name

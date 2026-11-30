@@ -20,6 +20,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from build_afir_live_funds import summary_totals_valid
+
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CORPUS = ROOT / "state" / "afir_corpus.json"
 DEFAULT_OUTPUT = ROOT / "state" / "afir_material_resolution_queue.json"
@@ -51,7 +53,7 @@ def load_optional_json(path: Path) -> dict[str, Any] | None:
 
 
 def normalize_url(url: str) -> str:
-    return str(url or "").strip().rstrip("/").lower()
+    return str(url or "").strip().rstrip("/")
 
 
 def snapshot_integrity_valid(live_funds: dict[str, Any]) -> bool:
@@ -84,6 +86,7 @@ def snapshot_integrity_valid(live_funds: dict[str, Any]) -> bool:
         or type(summary.get("interventionCount")) is not int
         or summary["interventionCount"] != len(codes)
         or summary.get("interventions") != codes
+        or not summary_totals_valid(rows, summary)
     ):
         return False
     for field in ("corpusFingerprint", "sourceFingerprint", "snapshotFingerprint"):
