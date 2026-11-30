@@ -171,7 +171,7 @@ def reconcile_with_romania_corpus(
             if previous_observed is not None and (
                 candidate_observed is None or candidate_observed < previous_observed
             ):
-                if url in current_urls:
+                if candidate_observed == observed:
                     # Do not count a rejected current observation as verified.
                     return state, False
                 continue
