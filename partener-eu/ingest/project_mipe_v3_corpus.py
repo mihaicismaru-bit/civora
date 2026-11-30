@@ -116,6 +116,15 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
     source_available = run.get("sourceAvailable")
     if type(source_available) is not bool:
         raise ValueError("MIPE sourceAvailable must be a boolean")
+    roots = run.get("roots")
+    if not isinstance(roots, list) or any(
+        not isinstance(root, dict) or type(root.get("ok")) is not bool
+        for root in roots
+    ):
+        raise ValueError("MIPE root evidence must contain explicit boolean ok values")
+    direct_success_count = sum(1 for root in roots if root["ok"] is True)
+    if source_available != (direct_success_count > 0):
+        raise ValueError("MIPE sourceAvailable contradicts root evidence")
     reported_accepted = run.get("acceptedPages")
     if type(reported_accepted) is not int or reported_accepted < 0:
         raise ValueError("MIPE acceptedPages must be a nonnegative integer")
@@ -175,7 +184,7 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         "runtimeSeconds": run.get("runtimeSeconds"),
         "deadlineReached": bool(run.get("deadlineReached")),
         "status": status,
-        "directSuccessCount": sum(1 for root in (run.get("roots") or []) if root.get("ok")),
+        "directSuccessCount": direct_success_count,
         "collectorVersion": "3.0",
         "frontierVersion": int(run.get("frontierVersion") or corpus.get("frontierVersion") or 1),
         "frontierPersisted": int(run.get("frontierPersisted") or len(corpus.get("frontier") or [])),

@@ -202,6 +202,7 @@ def test_projector_rejects_unproven_current_observations() -> None:
         corpus = fresh_ro_corpus()
         corpus["source"] = "MIPE"
         corpus["lastRun"].update(sourceAvailable=available, acceptedPages=0)
+        corpus["lastRun"]["roots"][0]["ok"] = available
         corpus["pages"][0]["observedAt"] = old_items[0]["observedAt"]
         state, meta = projector.build_projection(corpus, previous)
         assert state["status"] == meta["status"] == expected
@@ -397,6 +398,56 @@ def test_root_success_requires_explicit_boolean() -> None:
     assert normalized["lastRun"]["roots"][1]["verification"] is None
 
 
+def test_direct_projector_root_evidence_is_fail_closed() -> None:
+    projector_path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
+    projector_spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", projector_path)
+    assert projector_spec and projector_spec.loader
+    projector = importlib.util.module_from_spec(projector_spec)
+    projector_spec.loader.exec_module(projector)
+
+    for roots in (None, {}, "roots", [], [None], [{}], [{"ok": "false"}],
+                  [{"ok": "true"}], [{"ok": 1}], [{"ok": False}],
+                  [{"ok": True}, {"ok": "false"}]):
+        corpus = fresh_ro_corpus()
+        corpus["source"] = "MIPE"
+        corpus["lastRun"]["roots"] = roots
+        previous = degraded_hosted_state()
+        before = json.dumps(previous, sort_keys=True)
+        corpus_before = json.dumps(corpus, sort_keys=True)
+        try:
+            projector.build_projection(corpus, previous)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(roots)
+        assert json.dumps(previous, sort_keys=True) == before
+        assert json.dumps(corpus, sort_keys=True) == corpus_before
+
+    corpus = fresh_ro_corpus()
+    corpus["source"] = "MIPE"
+    corpus["lastRun"]["roots"].append({"ok": False, "root": "https://mfe.gov.ro/other/"})
+    state, meta = projector.build_projection(corpus, degraded_hosted_state())
+    assert state["lastRun"]["directSuccessCount"] == 1
+    assert state["status"] == meta["status"] == "OK"
+    assert projector.build_projection(corpus, state) == (state, meta)
+
+    # A failed run must not claim a successful root, even with no fresh page.
+    corpus["lastRun"].update(sourceAvailable=False, acceptedPages=0)
+    corpus["pages"][0]["observedAt"] = "2026-08-15T14:08:25+00:00"
+    try:
+        projector.build_projection(corpus, state)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unavailable source with successful root")
+    corpus["lastRun"]["roots"][0]["ok"] = False
+    retained, retained_meta = projector.build_projection(corpus, state)
+    assert retained["status"] == retained_meta["status"] == "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED"
+    assert retained["items"] == state["items"]
+    assert retained["lastRun"]["currentVerifiedCount"] == 0
+    assert retained["lastRun"]["directSuccessCount"] == 0
+
+
 def test_sha256_syntax_is_required_for_admitted_evidence() -> None:
     path = ROOT / "partener-eu" / "ingest" / "project_mipe_v3_corpus.py"
     spec = importlib.util.spec_from_file_location("project_mipe_v3_corpus", path)
@@ -458,6 +509,7 @@ def test_sha256_syntax_is_required_for_admitted_evidence() -> None:
 def main() -> int:
     test_sha256_syntax_is_required_for_admitted_evidence()
     test_root_success_requires_explicit_boolean()
+    test_direct_projector_root_evidence_is_fail_closed()
     test_current_url_regression_and_same_instant_conflict_fail_closed()
     test_reconciliation_preserves_newer_per_url_evidence()
     test_observation_timestamps_fail_closed_without_relabeling()
