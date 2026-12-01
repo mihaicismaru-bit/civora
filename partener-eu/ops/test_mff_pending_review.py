@@ -1,0 +1,108 @@
+"""Hermetic sequential replay for the MFF health ledger; no network or publication."""
+import contextlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('mff_probe', Path(__file__).resolve().parents[1] / 'ingest' / 'mff_2028_probe.py')
+probe = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(probe)
+SRC = dict(id='SRC-TEST', url='https://fed.mai.gov.ro/test/', tier='T1', **{'class': 'romania_sectoral_preparation'}, stage='ROMANIA_PREPARATION')
+T0, T1, T2, T3, T4 = [f'2026-11-{n:02d}T00:00:00Z' for n in range(25, 30)]
+A, B = 'a' * 64, 'b' * 64
+
+
+class LedgerReplay(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name) / 'state.json'
+        self.reg = Path(tmp.name) / 'registry.json'
+        self.reg.write_text(json.dumps({'sources': [SRC]}))
+        self.addCleanup(patch.stopall)
+        patch.object(probe, 'REG', self.reg).start()
+        patch.object(probe, 'STATE', self.state).start()
+
+    def step(self, stamp, digest=None):
+        result = dict(ok=True, semantic_sha256=digest) if digest else None
+        with patch.object(probe, 'now', return_value=stamp), patch.object(probe, 'fetch', return_value=result, side_effect=None if result else OSError('synthetic 403')), contextlib.redirect_stdout(io.StringIO()):
+            probe.main()
+        out = json.loads(self.state.read_text())
+        row = out['sources'][0]
+        self.assertEqual(out['summary']['review_required'], int(row['review_required']))
+        for flag in ('auto_promote_legislative_stage', 'open_call_authorized', 'publish_authorized'):
+            self.assertIs(row[flag], False)
+        return row
+
+    def test_change_repeat_failure_recovery(self):
+        self.assertFalse(self.step(T0, A)['review_required'])
+        changed = self.step(T1, B)
+        self.assertTrue(changed['semantic_hash_changed'])
+        repeat = self.step(T2, B)
+        self.assertFalse(repeat['semantic_hash_changed'])
+        self.assertTrue(repeat['review_required'])
+        failed = self.step(T3)
+        self.assertEqual(failed['health'], 'FAIL')
+        self.assertNotIn('semantic_sha256', failed)
+        self.assertEqual(failed['last_known_semantic_sha256'], B)
+        self.assertEqual(failed['last_known_observed_at'], T2)
+        self.assertEqual(failed['review_pending_since'], T1)
+        recovered = self.step(T4, A)
+        self.assertTrue(recovered['semantic_hash_changed'])
+        self.assertTrue(recovered['review_required'])
+        self.assertEqual(recovered['review_pending_since'], T1)
+
+    def test_failure_then_changed(self):
+        self.step(T0, A)
+        failed = self.step(T1)
+        self.assertFalse(failed['review_required'])
+        self.assertEqual(failed['last_known_semantic_sha256'], A)
+        self.assertTrue(self.step(T2, B)['review_required'])
+
+    def test_legacy_pending(self):
+        self.state.write_text(json.dumps({'observed_at': T0, 'sources': [dict(SRC, ok=True, health='PASS', semantic_sha256=A, review_required=True)]}))
+        row = self.step(T1, A)
+        self.assertTrue(row['review_required'])
+        self.assertEqual(row['review_pending_since'], T0)
+
+    def test_initial_failure(self):
+        row = self.step(T0)
+        self.assertIsNone(row['last_known_semantic_sha256'])
+        self.assertIsNone(row['last_known_observed_at'])
+        self.assertFalse(self.step(T1, A)['review_required'])
+
+    def test_identity_change_preserves_file(self):
+        self.step(T0, A)
+        before = self.state.read_bytes()
+        self.reg.write_text(json.dumps({'sources': [dict(SRC, url=SRC['url'] + 'other')]}))
+        with self.assertRaises(ValueError):
+            self.step(T1, B)
+        self.assertEqual(self.state.read_bytes(), before)
+
+    def test_invalid_prior_digest_preserves_file(self):
+        self.state.write_text(json.dumps({'observed_at': T0, 'sources': [dict(SRC, ok=True, health='PASS', semantic_sha256='bad')]}))
+        before = self.state.read_bytes()
+        with self.assertRaises(ValueError):
+            self.step(T1, A)
+        self.assertEqual(self.state.read_bytes(), before)
+
+    def test_invalid_json_preserves_file(self):
+        self.state.write_text('{')
+        with self.assertRaises(ValueError):
+            self.step(T1, A)
+        self.assertEqual(self.state.read_text(), '{')
+
+    def test_duplicate_prior_preserves_file(self):
+        self.state.write_text(json.dumps({'observed_at': T0, 'sources': [SRC, SRC]}))
+        before = self.state.read_bytes()
+        with self.assertRaises(ValueError):
+            self.step(T1, A)
+        self.assertEqual(self.state.read_bytes(), before)
+
+
+if __name__ == '__main__':
+    unittest.main()
