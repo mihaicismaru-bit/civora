@@ -29,6 +29,9 @@ def fetch(url):
         origin, final = urlsplit(url), urlsplit(final_url)
         if (origin.scheme, origin.netloc) != (final.scheme, final.netloc) or final.scheme != 'https':
             raise ValueError('MFF response origin differs from registered HTTPS origin')
+        # A same-origin homepage/login/error redirect is not the registered document.
+        if (origin.path, origin.query) != (final.path, final.query):
+            raise ValueError('MFF response document differs from registered endpoint')
         if r.status != 200 or ctype.split(';', 1)[0].strip().lower() not in ('text/html', 'application/xhtml+xml'):
             raise ValueError('MFF response is not a full HTML representation')
         raw = r.read(MAX_RESPONSE_BYTES + 1)
