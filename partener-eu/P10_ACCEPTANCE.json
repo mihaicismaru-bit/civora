@@ -15,7 +15,7 @@
     "autonomous_update_evidence": "COLLECTION_ACTIVE_NOT_YET_SUFFICIENT_FOR_CLOSURE"
   },
   "latest_qualifying_run": {
-    "utc": "2026-12-01T05:05:52Z",
+    "utc": "2026-12-01T19:17:00Z",
     "source_pass": 3,
     "source_degraded": 1,
     "source_fail": 3,
@@ -26,7 +26,7 @@
     "quarantined_source": "SRC-AFIR-ENERGY-2026 — AFIR — Schema de Energie; dependent material facts blocked fail-closed; SRC-PR-CENTRU-DIGITAL-2 — ADR Centru — Întreprinderi digitale Apel 2; dependent material facts blocked fail-closed; SRC-PR-CENTRU-ACTIUNI — ADR Centru — Acțiuni; dependent material facts blocked fail-closed"
   },
   "deployment_evidence": {
-    "utc": "2026-12-01T05:06:01Z",
+    "utc": "2026-12-01T19:17:11Z",
     "status": "PASS",
     "public_content_verified": true,
     "https_verified": true,
@@ -36,7 +36,7 @@
     "http_content_verified": true,
     "content_origin": "custom_https",
     "http_status": 200,
-    "final_url": "https://partener.eu/?p10_probe=20261201T050601Z",
+    "final_url": "https://partener.eu/?p10_probe=20261201T191711Z",
     "title": "PARTENER.EU — Găsește finanțări europene pentru investiția ta",
     "required_markers_present": true,
     "critical_assets_ok": true,
@@ -46,7 +46,7 @@
       {
         "id": "custom_https",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261201T050601Z",
+        "final_url": "https://partener.eu/?p10_probe=20261201T191711Z",
         "redirect_chain": [],
         "content_verified": true,
         "marker_ok": true,
@@ -57,12 +57,12 @@
       {
         "id": "custom_http",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261201T050601Z",
+        "final_url": "https://partener.eu/?p10_probe=20261201T191711Z",
         "redirect_chain": [
           {
             "http_status": 301,
-            "from_url": "http://partener.eu/?p10_probe=20261201T050601Z",
-            "to_url": "https://partener.eu/?p10_probe=20261201T050601Z"
+            "from_url": "http://partener.eu/?p10_probe=20261201T191711Z",
+            "to_url": "https://partener.eu/?p10_probe=20261201T191711Z"
           }
         ],
         "content_verified": true,
@@ -74,12 +74,12 @@
       {
         "id": "pages_origin",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261201T050601Z",
+        "final_url": "https://partener.eu/?p10_probe=20261201T191711Z",
         "redirect_chain": [
           {
             "http_status": 301,
-            "from_url": "https://mihaicismaru-bit.github.io/civora/?p10_probe=20261201T050601Z",
-            "to_url": "https://partener.eu/?p10_probe=20261201T050601Z"
+            "from_url": "https://mihaicismaru-bit.github.io/civora/?p10_probe=20261201T191711Z",
+            "to_url": "https://partener.eu/?p10_probe=20261201T191711Z"
           }
         ],
         "content_verified": true,
@@ -125,61 +125,55 @@
     "civora_v1_production_baseline_closed": false
   },
   "monitor_evidence": {
-    "utc": "2026-12-01T05:06:01Z",
-    "validation_run_started": "2026-12-01T05:05:52Z",
+    "utc": "2026-12-01T19:17:11Z",
+    "validation_run_started": "2026-12-01T19:17:00Z",
     "integrity": {
       "latest_history_equal": true,
-      "latest_sha256": "abd612fc09664ec721a60e5c6cfbeb617edea9dc13841b5c5a5ad616c3b9c272",
-      "history_sha256": "abd612fc09664ec721a60e5c6cfbeb617edea9dc13841b5c5a5ad616c3b9c272",
-      "history_path": "validation/history/20261201T050552Z.json",
+      "latest_sha256": "c8f8c2bee32dcd2ebf441909db0187376f24fdfe236512b096458ebc67155ee1",
+      "history_sha256": "c8f8c2bee32dcd2ebf441909db0187376f24fdfe236512b096458ebc67155ee1",
+      "history_path": "validation/history/20261201T191700Z.json",
       "source_state_checkpoint_equal": true,
-      "source_state_sha256": "e010b806e4d4d145efd31147ae6f066c7d605dc3319e8014e7b165109676837c",
-      "checkpoint_sha256": "e010b806e4d4d145efd31147ae6f066c7d605dc3319e8014e7b165109676837c",
+      "source_state_sha256": "6d437770df578ec669017b950c4e3936aecead51cb84302f6e8b6e04be03c27a",
+      "checkpoint_sha256": "6d437770df578ec669017b950c4e3936aecead51cb84302f6e8b6e04be03c27a",
       "frontend_regression_pass": true,
       "frontend_pass": 10,
       "frontend_total": 10,
       "recovery_state_integrity": "PASS"
     },
     "source_registry": {
-      "observed_at": "2026-12-01T01:50:18.883990Z",
-      "age_seconds": 11742,
+      "observed_at": "2026-12-01T19:06:13.209060Z",
+      "age_seconds": 657,
       "stale_after_seconds": 28800,
       "stale": false,
       "health": "DEGRADED",
       "summary": {
         "total": 60,
-        "pass": 43,
-        "degraded": 1,
+        "pass": 33,
+        "degraded": 11,
         "fail": 16,
         "quarantined": 17,
-        "low_information": 1,
-        "resolution_tasks_required": 5
+        "low_information": 8,
+        "resolution_tasks_required": 0
       },
       "tier_counts": {
         "T1": {
           "total": 44,
-          "pass": 32,
-          "degraded": 1,
+          "pass": 28,
+          "degraded": 5,
           "fail": 11,
           "quarantined": 12,
-          "hash_changes": 8
+          "hash_changes": 5
         },
         "T1B": {
           "total": 13,
-          "pass": 10,
-          "degraded": 0,
+          "pass": 4,
+          "degraded": 6,
           "fail": 3,
           "quarantined": 3,
-          "hash_changes": 1
+          "hash_changes": 0
         }
       },
-      "changed_source_ids": [
-        "SRC-MAI-FED-CALLS",
-        "SRC-MAI-FED-GENERAL-GUIDE",
-        "SRC-MAI-FED-CALENDAR-INDEX",
-        "SRC-ANOFM-VALCEA-STATS",
-        "SRC-INTERREG-RORS"
-      ],
+      "changed_source_ids": [],
       "missing_resolution_tasks": [],
       "unsafe_material_updates": [],
       "fail_closed": true
@@ -489,7 +483,7 @@
     "summary": {
       "integrity_pass": true,
       "registry_health": "DEGRADED",
-      "registry_hash_changes": 5,
+      "registry_hash_changes": 0,
       "afir_hash_changes": 1,
       "peo_calendar_changes": 0,
       "mipe_health": "PASS",
