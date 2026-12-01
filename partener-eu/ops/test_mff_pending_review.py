@@ -175,6 +175,34 @@ class ResponseAdmission(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 self.acquire(**kwargs)
 
+    def test_same_origin_document_substitution_rejected(self):
+        for final_url in (
+            'https://fed.mai.gov.ro/',
+            'https://fed.mai.gov.ro/login',
+            SRC['url'] + '?error=1',
+        ):
+            with self.subTest(final_url=final_url), self.assertRaises(ValueError):
+                self.acquire(final_url=final_url)
+
+    def test_same_origin_substitution_preserves_lkg(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            reg, state = Path(d) / 'reg.json', Path(d) / 'state.json'
+            reg.write_text(json.dumps({'sources': [SRC]}))
+            with patch.object(probe, 'REG', reg), patch.object(probe, 'STATE', state), contextlib.redirect_stdout(io.StringIO()):
+                for final_url, raw in (
+                    (SRC['url'], b'<html>A</html>'),
+                    (SRC['url'], b'<html>B</html>'),
+                    ('https://fed.mai.gov.ro/', b'<html>Home</html>'),
+                ):
+                    with patch.object(probe.urllib.request, 'urlopen', return_value=self.response(raw=raw, final_url=final_url)):
+                        probe.main()
+            row = json.loads(state.read_text())['sources'][0]
+            self.assertEqual(row['health'], 'FAIL')
+            self.assertEqual(row['last_known_semantic_sha256'], hashlib.sha256(b'B').hexdigest())
+            self.assertTrue(row['review_required'])
+            self.assertFalse(row['open_call_authorized'])
+
     def test_oversize_response_rejected_not_silently_truncated(self):
         with patch.object(probe, 'MAX_RESPONSE_BYTES', 16):
             with self.assertRaises(ValueError):
