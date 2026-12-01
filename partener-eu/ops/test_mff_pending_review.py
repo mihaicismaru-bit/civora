@@ -139,5 +139,47 @@ class LedgerReplay(unittest.TestCase):
         self.assertFalse(rows[1]['review_required'])
 
 
+
+class ResponseAdmission(unittest.TestCase):
+    def response(self, raw=b'<html>Official document</html>', status=200, ctype='text/html', final_url=SRC['url'], declared=None):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = status
+        response.geturl.return_value = final_url
+        response.headers = {'content-type': ctype}
+        if declared is not None:
+            response.headers['content-length'] = declared
+        response.read.side_effect = lambda limit: raw[:limit]
+        return response
+
+    def acquire(self, **kwargs):
+        with patch.object(probe.urllib.request, 'urlopen', return_value=self.response(**kwargs)):
+            return probe.fetch(SRC['url'])
+
+    def test_complete_html_has_raw_digest(self):
+        import hashlib
+        raw = b'<html>Official document</html>'
+        result = self.acquire(raw=raw, declared=str(len(raw)))
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['raw_sha256'], hashlib.sha256(raw).hexdigest())
+
+    def test_incomplete_or_untrusted_response_rejected(self):
+        for kwargs in (
+            {'status': 206}, {'status': 204}, {'ctype': 'application/json'},
+            {'raw': b''}, {'raw': b'<script>hidden</script>'},
+            {'declared': '999'}, {'declared': 'invalid'},
+            {'final_url': 'https://other.example/test/'},
+            {'final_url': SRC['url'].replace('https:', 'http:')},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                self.acquire(**kwargs)
+
+    def test_oversize_response_rejected_not_silently_truncated(self):
+        with patch.object(probe, 'MAX_RESPONSE_BYTES', 16):
+            with self.assertRaises(ValueError):
+                self.acquire(raw=b'<html>Official document</html>')
+
+
 if __name__ == '__main__':
     unittest.main()

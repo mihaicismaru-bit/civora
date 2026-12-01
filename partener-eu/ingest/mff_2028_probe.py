@@ -2,10 +2,13 @@
 import hashlib,json,re,ssl,urllib.request
 from datetime import datetime,timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[2]
 REG=ROOT/'partener-eu'/'ingest'/'mff_2028_source_registry.json'
 STATE=ROOT/'partener-eu'/'ingest'/'state'/'mff_2028_health.json'
 UA='Mozilla/5.0 CIVORA-PARTENER-EU/1.0 (+mff-2028-validation)'
+
+MAX_RESPONSE_BYTES = 3000000
 
 def now(): return datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
 def sem(raw,ctype):
@@ -19,8 +22,25 @@ def sem(raw,ctype):
 def fetch(url):
     req=urllib.request.Request(url,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml,*/*;q=0.8'})
     with urllib.request.urlopen(req,timeout=25,context=ssl.create_default_context()) as r:
-        raw=r.read(3000000); ctype=r.headers.get('content-type') or ''; s=sem(raw,ctype)
-        return {'ok':200<=r.status<400,'http_status':r.status,'final_url':r.geturl(),'bytes':len(raw),'semantic_sha256':hashlib.sha256(s).hexdigest()}
+        final_url = r.geturl()
+        ctype = r.headers.get('content-type') or ''
+        # Only a complete HTML representation from the registered HTTPS origin
+        # can advance the watch digest; transport success alone is insufficient.
+        origin, final = urlsplit(url), urlsplit(final_url)
+        if (origin.scheme, origin.netloc) != (final.scheme, final.netloc) or final.scheme != 'https':
+            raise ValueError('MFF response origin differs from registered HTTPS origin')
+        if r.status != 200 or ctype.split(';', 1)[0].strip().lower() not in ('text/html', 'application/xhtml+xml'):
+            raise ValueError('MFF response is not a full HTML representation')
+        raw = r.read(MAX_RESPONSE_BYTES + 1)
+        if not raw or len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError('MFF response empty or exceeds byte limit')
+        declared = r.headers.get('content-length')
+        if declared is not None and (not declared.isdecimal() or int(declared) != len(raw)):
+            raise ValueError('MFF response length mismatch')
+        s = sem(raw, ctype)
+        if not s.strip():
+            raise ValueError('MFF response has no semantic text')
+        return {'ok':True,'http_status':r.status,'final_url':final_url,'bytes':len(raw),'raw_sha256':hashlib.sha256(raw).hexdigest(),'semantic_sha256':hashlib.sha256(s).hexdigest()}
 
 def valid_digest(value):
     return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
