@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import hashlib,json,re,ssl,urllib.request
 from datetime import datetime,timezone
+from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[2]
@@ -20,7 +21,7 @@ def sem(raw,ctype):
     t=re.sub(r'\s+',' ',t).strip()
     return t.encode()
 def fetch(url):
-    req=urllib.request.Request(url,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml,*/*;q=0.8'})
+    req=urllib.request.Request(url,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml,*/*;q=0.8','Accept-Encoding':'identity'})
     with urllib.request.urlopen(req,timeout=25,context=ssl.create_default_context()) as r:
         final_url = r.geturl()
         ctype = r.headers.get('content-type') or ''
@@ -34,12 +35,24 @@ def fetch(url):
             raise ValueError('MFF response document differs from registered endpoint')
         if r.status != 200 or ctype.split(';', 1)[0].strip().lower() not in ('text/html', 'application/xhtml+xml'):
             raise ValueError('MFF response is not a full HTML representation')
+        # urllib does not decode arbitrary Content-Encoding before hashing.
+        encoding = (r.headers.get('content-encoding') or 'identity').strip().lower()
+        if encoding != 'identity':
+            raise ValueError('MFF response encoding is not identity')
         raw = r.read(MAX_RESPONSE_BYTES + 1)
         if not raw or len(raw) > MAX_RESPONSE_BYTES:
             raise ValueError('MFF response empty or exceeds byte limit')
         declared = r.headers.get('content-length')
         if declared is not None and (not declared.isdecimal() or int(declared) != len(raw)):
             raise ValueError('MFF response length mismatch')
+        # An exact official URL can still return a 200 WAF/login/error page.
+        title_match = re.search(r'<title\b[^>]*>(.*?)</title\s*>', raw.decode('utf-8', 'replace'), flags=re.I|re.S)
+        if title_match:
+            title = re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]*>', ' ', title_match.group(1)))).strip().casefold()
+            if title.startswith(('access denied', 'just a moment', 'verify you are human',
+                                 'attention required', 'bot verification', 'sign in to',
+                                 'service unavailable', 'page not found', 'forbidden', 'error 503')):
+                raise ValueError('MFF response is a known interstitial/error page')
         s = sem(raw, ctype)
         if not s.strip():
             raise ValueError('MFF response has no semantic text')
