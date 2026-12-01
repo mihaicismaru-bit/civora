@@ -21,23 +21,61 @@ def fetch(url):
     with urllib.request.urlopen(req,timeout=25,context=ssl.create_default_context()) as r:
         raw=r.read(3000000); ctype=r.headers.get('content-type') or ''; s=sem(raw,ctype)
         return {'ok':200<=r.status<400,'http_status':r.status,'final_url':r.geturl(),'bytes':len(raw),'semantic_sha256':hashlib.sha256(s).hexdigest()}
+
+def valid_digest(value):
+    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
+
+def retain_review(row, prior, previous_observed_at, observed_at):
+    """Keep unresolved watch signals and historical digest separate from current evidence."""
+    if prior and any(prior.get(k) != row.get(k) for k in ('id', 'url', 'tier', 'class', 'stage')):
+        raise ValueError('MFF source identity changed; review prior ledger before reuse')
+    last = prior.get('last_known_semantic_sha256')
+    last_at = prior.get('last_known_observed_at')
+    if prior.get('ok') is True and prior.get('health') == 'PASS':
+        last = prior.get('semantic_sha256')
+        last_at = previous_observed_at
+    if last is not None and not valid_digest(last):
+        raise ValueError('invalid MFF historical semantic digest')
+    pending = prior.get('review_required') is True
+    row['semantic_hash_changed'] = False
+    if row.get('ok') is True and row.get('health') == 'PASS':
+        current = row.get('semantic_sha256')
+        if not valid_digest(current):
+            raise ValueError('invalid MFF current semantic digest')
+        row['semantic_hash_changed'] = bool(last and last != current)
+        last, last_at = current, observed_at
+    else:
+        row.pop('semantic_sha256', None)
+    row['last_known_semantic_sha256'] = last
+    row['last_known_observed_at'] = last_at
+    row['review_required'] = pending or row['semantic_hash_changed']
+    row['review_pending_since'] = (
+        (prior.get('review_pending_since') or previous_observed_at) if pending
+        else observed_at if row['semantic_hash_changed'] else None
+    )
+    row['auto_promote_legislative_stage'] = False
+    row['open_call_authorized'] = False
+    row['publish_authorized'] = False
+    return row
+
 def main():
-    reg=json.loads(REG.read_text(encoding='utf-8')); prev={}
+    reg=json.loads(REG.read_text(encoding='utf-8')); prev={}; previous_observed_at=None
     if STATE.exists():
-        try: prev={x['id']:x for x in json.loads(STATE.read_text(encoding='utf-8')).get('sources',[])}
-        except Exception: pass
+        previous=json.loads(STATE.read_text(encoding='utf-8'))
+        rows=previous['sources']
+        previous_observed_at=previous['observed_at']
+        prev={x['id']:x for x in rows}
+        if len(prev)!=len(rows):
+            raise ValueError('duplicate MFF historical source identity')
     out={'schema_version':'1.0','observed_at':now(),'policy':'health-hash-stage-only-no-auto-adoption','sources':[]}
     for src in reg['sources']:
         row={'id':src['id'],'tier':src['tier'],'class':src['class'],'stage':src.get('stage'),'url':src['url']}
         try:
-            row.update(fetch(src['url'])); old=prev.get(src['id'],{}).get('semantic_sha256')
-            row['semantic_hash_changed']=bool(old and old!=row['semantic_sha256'])
-            row['review_required']=row['semantic_hash_changed']
-            row['auto_promote_legislative_stage']=False
+            row.update(fetch(src['url']))
             row['health']='PASS' if row['ok'] else 'FAIL'
         except Exception as e:
             row.update({'ok':False,'health':'FAIL','error':f'{type(e).__name__}: {e}','semantic_hash_changed':False,'review_required':False,'auto_promote_legislative_stage':False})
-        out['sources'].append(row)
+        out['sources'].append(retain_review(row, prev.get(src['id'],{}), previous_observed_at, out['observed_at']))
     out['summary']={'total':len(out['sources']),'pass':sum(x['health']=='PASS' for x in out['sources']),'fail':sum(x['health']=='FAIL' for x in out['sources']),'review_required':sum(bool(x.get('review_required')) for x in out['sources'])}
     STATE.parent.mkdir(parents=True,exist_ok=True); STATE.write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(out['summary']))
