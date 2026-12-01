@@ -67,8 +67,14 @@ def main():
         prev={x['id']:x for x in rows}
         if len(prev)!=len(rows):
             raise ValueError('duplicate MFF historical source identity')
+    sources=reg['sources']
+    ids=[src['id'] for src in sources]
+    if not ids or any(not isinstance(i, str) or not i.strip() for i in ids) or len(set(ids))!=len(ids):
+        raise ValueError('empty or invalid/duplicate MFF current source identity')
+    if set(prev)-set(ids):
+        raise ValueError('MFF source removal requires reviewed ledger migration')
     out={'schema_version':'1.0','observed_at':now(),'policy':'health-hash-stage-only-no-auto-adoption','sources':[]}
-    for src in reg['sources']:
+    for src in sources:
         row={'id':src['id'],'tier':src['tier'],'class':src['class'],'stage':src.get('stage'),'url':src['url']}
         try:
             row.update(fetch(src['url']))

@@ -104,5 +104,40 @@ class LedgerReplay(unittest.TestCase):
         self.assertEqual(self.state.read_bytes(), before)
 
 
+    def assert_registry_blocked(self, sources):
+        before = self.state.read_bytes() if self.state.exists() else None
+        self.reg.write_text(json.dumps({'sources': sources}))
+        with patch.object(probe, 'fetch') as fetch:
+            with self.assertRaises(ValueError):
+                probe.main()
+            fetch.assert_not_called()
+        self.assertEqual(self.state.read_bytes() if self.state.exists() else None, before)
+
+    def test_duplicate_current_blocked_before_fetch(self):
+        self.step(T0, A)
+        self.assert_registry_blocked([SRC, SRC])
+
+    def test_removed_pending_source_preserved(self):
+        self.step(T0, A)
+        self.step(T1, B)
+        self.assert_registry_blocked([dict(SRC, id='SRC-NEW')])
+
+    def test_removed_quiet_source_preserved(self):
+        self.step(T0, A)
+        self.assert_registry_blocked([dict(SRC, id='SRC-NEW')])
+
+    def test_empty_registry_blocked_on_first_run(self):
+        self.assert_registry_blocked([])
+
+    def test_new_source_allowed_without_losing_pending(self):
+        self.step(T0, A)
+        self.step(T1, B)
+        self.reg.write_text(json.dumps({'sources': [SRC, dict(SRC, id='SRC-NEW')]}))
+        self.assertTrue(self.step(T2, B)['review_required'])
+        rows = json.loads(self.state.read_text())['sources']
+        self.assertEqual(len(rows), 2)
+        self.assertFalse(rows[1]['review_required'])
+
+
 if __name__ == '__main__':
     unittest.main()
