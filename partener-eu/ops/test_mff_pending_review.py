@@ -208,6 +208,51 @@ class ResponseAdmission(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.acquire(raw=b'<html>Official document</html>')
 
+    def test_known_http_200_interstitials_rejected(self):
+        for title in ('Access denied', 'Just a moment...', 'Verify you are human',
+                      'Attention required!', 'Bot verification', 'Sign in to continue',
+                      'Service unavailable', 'Page not found', 'Forbidden', 'Error 503',
+                      'Access&nbsp;denied'):
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                self.acquire(raw=f'<html><title>{title}</title><body>Official-looking navigation and text</body></html>'.encode())
+
+    def test_non_identity_content_encoding_rejected(self):
+        for encoding in ('gzip', 'br', 'deflate', 'identity, gzip'):
+            response = self.response()
+            response.headers['content-encoding'] = encoding
+            with self.subTest(encoding=encoding), patch.object(probe.urllib.request, 'urlopen', return_value=response), self.assertRaises(ValueError):
+                probe.fetch(SRC['url'])
+
+    def test_official_document_mentions_error_without_error_title(self):
+        for encoding in (None, 'identity', ' IDENTITY '):
+            response = self.response(raw=b'<html><title>EU budget 2028-2034</title><body>Access denied is discussed in the report.</body></html>')
+            if encoding is not None:
+                response.headers['content-encoding'] = encoding
+            with self.subTest(encoding=encoding), patch.object(probe.urllib.request, 'urlopen', return_value=response):
+                self.assertTrue(probe.fetch(SRC['url'])['ok'])
+
+    def test_soft_error_and_encoded_body_preserve_lkg(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as d:
+            reg, state = Path(d) / 'reg.json', Path(d) / 'state.json'
+            reg.write_text(json.dumps({'sources': [SRC]}))
+            with patch.object(probe, 'REG', reg), patch.object(probe, 'STATE', state), contextlib.redirect_stdout(io.StringIO()):
+                for raw, encoding in (
+                    (b'<html>A</html>', None), (b'<html>B</html>', None),
+                    (b'<html><title>Just a moment...</title></html>', None),
+                    (b'<html>C</html>', 'gzip'),
+                ):
+                    response = self.response(raw=raw)
+                    if encoding is not None:
+                        response.headers['content-encoding'] = encoding
+                    with patch.object(probe.urllib.request, 'urlopen', return_value=response):
+                        probe.main()
+            row = json.loads(state.read_text())['sources'][0]
+            self.assertEqual(row['health'], 'FAIL')
+            self.assertEqual(row['last_known_semantic_sha256'], hashlib.sha256(b'B').hexdigest())
+            self.assertTrue(row['review_required'])
+            self.assertFalse(row['open_call_authorized'])
+
 
 if __name__ == '__main__':
     unittest.main()
