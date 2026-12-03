@@ -1,26 +1,26 @@
 {
   "schema_version": "1.0",
   "checkpoint": "PARTENER-EU-CIVORA-P10-0020",
-  "observed_at": "2026-11-29T03:18:04Z",
-  "validation_run_started": "2026-11-29T03:17:56Z",
+  "observed_at": "2026-12-03T08:06:37Z",
+  "validation_run_started": "2026-12-03T08:06:29Z",
   "integrity": {
     "latest_history_equal": true,
-    "latest_sha256": "b8d6893c6c88c026f85472403bffd6059ba0a50df186d0ef1c82a3232bf4b45c",
-    "history_sha256": "b8d6893c6c88c026f85472403bffd6059ba0a50df186d0ef1c82a3232bf4b45c",
-    "history_path": "validation/history/20261129T031756Z.json",
+    "latest_sha256": "a95ccda02280724d1889f07bf5be38c1553a19e3db70b84cd2dd0745b9fa20df",
+    "history_sha256": "a95ccda02280724d1889f07bf5be38c1553a19e3db70b84cd2dd0745b9fa20df",
+    "history_path": "validation/history/20261203T080629Z.json",
     "source_state_checkpoint_equal": true,
-    "source_state_sha256": "a0a46fb721ec298db437d3ab54cbaae77b19d1e443fd8563b0f6763ad6c966d6",
-    "checkpoint_sha256": "a0a46fb721ec298db437d3ab54cbaae77b19d1e443fd8563b0f6763ad6c966d6",
+    "source_state_sha256": "c368372f453892ddab2bbce00d52ab1d01f3facb871eee49b16cd065dd88ae6c",
+    "checkpoint_sha256": "c368372f453892ddab2bbce00d52ab1d01f3facb871eee49b16cd065dd88ae6c",
     "frontend_regression_pass": true,
     "frontend_pass": 10,
     "frontend_total": 10,
     "recovery_state_integrity": "PASS"
   },
   "source_registry": {
-    "observed_at": "2026-11-29T01:59:13.403863Z",
-    "age_seconds": 4731,
+    "observed_at": "2026-12-02T16:03:46.359146Z",
+    "age_seconds": 57771,
     "stale_after_seconds": 28800,
-    "stale": false,
+    "stale": true,
     "health": "DEGRADED",
     "summary": {
       "total": 60,
@@ -29,7 +29,7 @@
       "fail": 16,
       "quarantined": 17,
       "low_information": 1,
-      "resolution_tasks_required": 4
+      "resolution_tasks_required": 14
     },
     "tier_counts": {
       "T1": {
@@ -38,7 +38,7 @@
         "degraded": 1,
         "fail": 11,
         "quarantined": 12,
-        "hash_changes": 3
+        "hash_changes": 9
       },
       "T1B": {
         "total": 13,
@@ -46,14 +46,24 @@
         "degraded": 0,
         "fail": 3,
         "quarantined": 3,
-        "hash_changes": 1
+        "hash_changes": 8
       }
     },
     "changed_source_ids": [
+      "SRC-MYSMIS-CALLS",
+      "SRC-OIRBI-PEO",
+      "SRC-OIRBI-PIDS",
+      "SRC-OIRVEST-PEO-GUIDES",
+      "SRC-OIRVEST-PEO-MANUALS",
+      "SRC-OIRVEST-PEO",
+      "SRC-OIRCENTRU-PEO",
+      "SRC-OIRNE-PEO",
       "SRC-MAI-FED-CALLS",
       "SRC-MAI-FED-GENERAL-GUIDE",
       "SRC-MAI-FED-CALENDAR-INDEX",
-      "SRC-ANOFM-VALCEA-STATS"
+      "SRC-ANOFM-VALCEA-STATS",
+      "SRC-MEC-CNDIPT",
+      "SRC-INTERREG-RORS"
     ],
     "missing_resolution_tasks": [],
     "unsafe_material_updates": [],
@@ -277,8 +287,8 @@
     "material_facts_auto_promoted": false
   },
   "peo_calendar": {
-    "observed_at": "2026-11-28T15:19:38.596116+00:00",
-    "status": "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED",
+    "observed_at": "2026-12-03T06:46:00.605188+00:00",
+    "status": "OK_OFFICIAL_OIR_COPY",
     "source": "https://oirvest.ro/wp-content/uploads/Calendarul-estimativ-consolidat-al-lansarilor-de-apeluri-de-proiecte.xlsx",
     "source_class": "OFFICIAL_INSTITUTIONAL_COPY_OIR_PECU_VEST",
     "canonical_container": "https://mfe.gov.ro/peos/calendar-lansari-apeluri/",
@@ -291,7 +301,7 @@
     "publication_policy": "candidate-state-only; web material facts are not auto-promoted on scheduled hash changes"
   },
   "mipe": {
-    "observed_at": "2026-11-28T22:17:48.206467+00:00",
+    "observed_at": "2026-12-03T05:42:49.833300+00:00",
     "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
     "source_available": false,
     "candidate_count": 1,
@@ -301,14 +311,16 @@
     "health": "PASS"
   },
   "mff_2028_2034": {
-    "observed_at": "2026-11-28T21:47:43.429729Z",
+    "observed_at": "2026-12-03T03:58:49.924845Z",
     "summary": {
       "total": 8,
-      "pass": 1,
-      "fail": 7,
-      "review_required": 0
+      "pass": 2,
+      "fail": 6,
+      "review_required": 1
     },
-    "hash_changed_source_ids": [],
+    "hash_changed_source_ids": [
+      "SRC-RO-MAI-EU-2028"
+    ],
     "unsafe_auto_promotions": [],
     "fail_closed": true
   },
@@ -375,7 +387,7 @@
   "summary": {
     "integrity_pass": true,
     "registry_health": "DEGRADED",
-    "registry_hash_changes": 4,
+    "registry_hash_changes": 14,
     "afir_hash_changes": 1,
     "peo_calendar_changes": 0,
     "mipe_health": "PASS",

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "observed_at": "2026-11-28T21:47:43.429729Z",
+  "observed_at": "2026-12-03T03:58:49.924845Z",
   "policy": "health-hash-stage-only-no-auto-adoption",
   "sources": [
     {
@@ -87,12 +87,15 @@
       "class": "official_commission_proposal_context",
       "stage": "COMMISSION_PROPOSAL",
       "url": "https://digital-strategy.ec.europa.eu/en/news/ambitious-budget-stronger-europe-2028-2034",
-      "ok": false,
-      "health": "FAIL",
-      "error": "HTTPError: HTTP Error 503: Service Unavailable",
+      "ok": true,
+      "http_status": 200,
+      "final_url": "https://digital-strategy.ec.europa.eu/en/news/ambitious-budget-stronger-europe-2028-2034",
+      "bytes": 48380,
+      "semantic_sha256": "519c4b2e84efefee3fa531c74ec89c2d7675e01743fccb0a2b11a2fe288eb0b1",
       "semantic_hash_changed": false,
       "review_required": false,
-      "auto_promote_legislative_stage": false
+      "auto_promote_legislative_stage": false,
+      "health": "PASS"
     },
     {
       "id": "SRC-RO-MAI-EU-2028",
@@ -103,18 +106,18 @@
       "ok": true,
       "http_status": 200,
       "final_url": "https://fed.mai.gov.ro/in/eu-2028-2034/",
-      "bytes": 118061,
-      "semantic_sha256": "7e4638502eed3828cdf7b9cbeb79fe7126137f0bdf1fc00cb99142513ae43135",
-      "semantic_hash_changed": false,
-      "review_required": false,
+      "bytes": 118060,
+      "semantic_sha256": "c89d9c04a0e653d383b4e7eb052275d17f50d3dc5dc37cc26d8bbde535a869f9",
+      "semantic_hash_changed": true,
+      "review_required": true,
       "auto_promote_legislative_stage": false,
       "health": "PASS"
     }
   ],
   "summary": {
     "total": 8,
-    "pass": 1,
-    "fail": 7,
-    "review_required": 0
+    "pass": 2,
+    "fail": 6,
+    "review_required": 1
   }
 }
