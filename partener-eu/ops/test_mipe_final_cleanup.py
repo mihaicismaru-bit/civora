@@ -35,6 +35,142 @@ def text(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
+def test_engine_persistence_transaction(engine: str) -> None:
+    """Execute the actual API persistence block against a deterministic fake remote."""
+    import io
+    import os
+    import subprocess
+    import textwrap
+    import urllib.error
+    import urllib.request
+    from unittest.mock import patch
+
+    step = engine.split("      - name: Persist corpus and PARTENER products through GitHub API", 1)[1]
+    source = textwrap.dedent(step.split("python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+    program = compile(source, "<engine-persistence-workflow>", "exec")
+
+    for scenario in ("unchanged", "advanced", "race"):
+        requests = []
+        remote = {"head": "newer" if scenario == "advanced" else "base"}
+
+        def fake_open(request, timeout=60):
+            method = request.get_method()
+            url = request.full_url
+            body = json.loads(request.data) if request.data else None
+            requests.append((method, url, body))
+            if url.endswith("/git/ref/heads/main") and method == "GET":
+                payload = {"object": {"sha": remote["head"]}}
+            elif url.endswith("/git/commits/base") and method == "GET":
+                payload = {"tree": {"sha": "base-tree"}}
+            elif url.endswith("/git/blobs") and method == "POST":
+                payload = {"sha": "blob"}
+            elif url.endswith("/git/trees") and method == "POST":
+                assert body["base_tree"] == "base-tree"
+                payload = {"sha": "new-tree"}
+            elif url.endswith("/git/commits") and method == "POST":
+                assert body["parents"] == ["base"]
+                payload = {"sha": "candidate"}
+            elif url.endswith("/git/refs/heads/main") and method == "PATCH":
+                assert body == {"sha": "candidate", "force": False}
+                if scenario == "race":
+                    remote["head"] = "newer"
+                    raise urllib.error.HTTPError(url, 422, "non-fast-forward", {}, None)
+                remote["head"] = "candidate"
+                payload = {"object": {"sha": "candidate"}}
+            else:
+                raise AssertionError((method, url))
+            return io.BytesIO(json.dumps(payload).encode())
+
+        failure = None
+        with patch.dict(os.environ, {"GH_TOKEN": "fixture", "GH_REPOSITORY": "fixture/repo"}), \
+                patch.object(Path, "read_bytes", return_value=b"staged"), \
+                patch.object(subprocess, "check_output", return_value="base\n") as checkout, \
+                patch.object(urllib.request, "urlopen", side_effect=fake_open):
+            try:
+                exec(program, {})
+            except (RuntimeError, urllib.error.HTTPError) as exc:
+                failure = exc
+        checkout.assert_called_once_with(["git", "rev-parse", "HEAD"], text=True)
+        if scenario == "unchanged":
+            assert failure is None and remote["head"] == "candidate"
+        elif scenario == "advanced":
+            assert isinstance(failure, RuntimeError) and "MIPE_ENGINE_STALE_STAGE_BLOCKED" in str(failure)
+            assert len(requests) == 1 and remote["head"] == "newer"
+        else:
+            assert isinstance(failure, urllib.error.HTTPError) and failure.code == 422
+            assert remote["head"] == "newer"
+            assert sum(method == "PATCH" for method, _, _ in requests) == 1
+        assert sum(method == "GET" and url.endswith("/git/ref/heads/main") for method, url, _ in requests) == 1
+    print("MIPE Engine API persistence transaction: 3/3 PASS")
+
+
+def test_engine_handoff_observation(engine: str) -> None:
+    """Execute the actual handoff step without network or repository writes."""
+    import os
+    import tempfile
+    import textwrap
+    from unittest.mock import patch
+
+    step = engine.split("      - name: Verify handoff hash, provenance and persistence intent", 1)[1]
+    source = textwrap.dedent(step.split("python - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
+    program = compile(source, "<engine-handoff-workflow>", "exec")
+
+    def corpus(observed):
+        return {"schemaVersion": 3, "source": "MIPE", "lastRun": {
+            "collectorVersion": "3.0", "transport": "playwright-chromium-direct-romania-v3",
+            "sourceAvailable": True, "observedAt": observed}, "pages": []}
+
+    older, current, newer = "2026-11-02T10:00:00Z", "2026-11-03T10:00:00Z", "2026-11-04T10:00:00Z"
+    cases = (
+        (newer, newer, True, "workflow_run", "", False, None),
+        (older, older, True, "workflow_run", "", False, "NONADVANCING_OBSERVATION"),
+        (current, current, True, "workflow_run", "", False, "NONADVANCING_OBSERVATION"),
+        (older, older, True, "workflow_dispatch", "false", False, None),
+        (newer, newer, "false", "workflow_run", "", False, "PERSIST_INTENT_INVALID"),
+        (newer, older, True, "workflow_run", "", False, "OBSERVATION_MISMATCH"),
+        (newer, newer, True, "workflow_run", "", True, "BASELINE_UNVERIFIED"),
+        ("2026-11-04T10:00:00", "2026-11-04T10:00:00", True, "workflow_run", "", False, "OBSERVATION_INVALID"),
+        (newer, newer, False, "workflow_dispatch", "true", False, None),
+        (newer, newer, False, "workflow_dispatch", "", False, "PERSIST_INTENT_INVALID"),
+    )
+    for observed, manifest_observed, intent, event, manual, corrupt, expected in cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = Path.cwd()
+            try:
+                os.chdir(tmp)
+                handoff = Path("_mipe_handoff")
+                handoff.mkdir()
+                baseline = Path("partener-eu/ingest/state/mipe_ro_corpus.json")
+                baseline.parent.mkdir(parents=True)
+                baseline_raw = json.dumps(corpus(current)).encode()
+                baseline.write_bytes(baseline_raw)
+                baseline.with_name("mipe_engine_v3_checkpoint.json").write_text(json.dumps({
+                    "schema": "PARTENER_MIPE_ENGINE_V3_CHECKPOINT_V1", "status": "PASS",
+                    "corpusSha256": "bad" if corrupt else hashlib.sha256(baseline_raw).hexdigest()}))
+                raw = json.dumps(corpus(observed)).encode()
+                (handoff / "mipe_ro_corpus.json").write_bytes(raw)
+                (handoff / "mipe_ro_acquisition_manifest.json").write_text(json.dumps({
+                    "schema": "PARTENER_MIPE_ACQUISITION_HANDOFF_V1", "acquisitionRunId": "123",
+                    "corpusSha256": hashlib.sha256(raw).hexdigest(), "observedAt": manifest_observed,
+                    "persistRequested": intent, "acquisitionCommit": "fixture"}))
+                with patch.dict(os.environ, {"SOURCE_RUN_ID": "123", "EVENT_NAME": event,
+                                             "MANUAL_PERSIST": manual, "GITHUB_OUTPUT": "output"}):
+                    try:
+                        exec(program, {})
+                    except ValueError as exc:
+                        assert expected and expected in str(exc), (expected, str(exc))
+                        assert baseline.read_bytes() == baseline_raw
+                        assert not Path("output").exists()
+                    else:
+                        assert expected is None, expected
+                        assert baseline.read_bytes() == raw
+                        persist = manual == "true" if event == "workflow_dispatch" else intent
+                        assert f"persist={'true' if persist else 'false'}" in Path("output").read_text()
+            finally:
+                os.chdir(previous)
+    print(f"MIPE Engine handoff observation/persistence gate: {len(cases)}/{len(cases)} PASS")
+
+
 def main() -> int:
     for path in ABSENT:
         assert not (ROOT / path).exists(), f"retired MIPE path reappeared: {path}"
@@ -158,6 +294,8 @@ def main() -> int:
     assert "project_mipe_v3_corpus.py" in engine
     assert "PARTENER_MIPE_ENGINE_V3_CHECKPOINT_V1" in engine
     assert "actions: read" in engine and "contents: write" in engine
+    test_engine_persistence_transaction(engine)
+    test_engine_handoff_observation(engine)
     for required in (
         "build_mipe_canonical_calls.py",
         "build_decision_products.py",

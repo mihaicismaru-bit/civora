@@ -214,11 +214,59 @@ def make_direct_item(candidate: dict, cache: dict):
     return item, health
 
 
+
+def assert_nas_lkg_unchanged(previous_state: dict, proposed_state: dict) -> None:
+    """Reject hosted writes that would erase or rewrite the NAS-owned cohort.
+
+    The exact route label identifies records to protect, not records to admit.
+    This is a containment gate only; it cannot attest, restore or refresh evidence.
+    """
+    previous = previous_state.get("items", [])
+    proposed = proposed_state.get("items", [])
+    if not isinstance(previous, list) or not isinstance(proposed, list):
+        raise RuntimeError("MIPE_LKG_INVALID_STATE")
+    protected = [
+        item for item in previous
+        if isinstance(item, dict)
+        and item.get("retrievalTransport") == "playwright-chromium-direct-romania-v3"
+        and item.get("verification") == "CANONICAL_OFFICIAL_FETCH"
+    ]
+    if not protected:
+        return
+    by_identity = {}
+    for item in proposed:
+        if isinstance(item, dict):
+            key = (item.get("id"), item.get("url"))
+            if all(isinstance(value, str) for value in key):
+                by_identity.setdefault(key, []).append(item)
+    lost = 0
+    for item in protected:
+        key = (item.get("id"), item.get("url"))
+        if not all(isinstance(value, str) and value for value in key):
+            lost += 1
+        elif by_identity.get(key) != [item]:
+            lost += 1
+    if lost:
+        raise RuntimeError(f"MIPE_NAS_LKG_WRITE_BLOCKED: {lost}/{len(protected)} protected rows changed or missing")
+
+
+_original_write_outputs = base.write_outputs
+
+
+def write_outputs_without_nas_lkg_loss(state: dict) -> None:
+    # Read immediately before output, not the snapshot at acquisition start.
+    # An unreadable existing state must not be interpreted as an empty corpus.
+    previous = json.loads(base.STATE_PATH.read_text(encoding="utf-8")) if base.STATE_PATH.exists() else {}
+    assert_nas_lkg_unchanged(previous, state)
+    _original_write_outputs(state)
+
+
 # Patch the resilient discovery engine at the factual-publication boundary.
 base.fetch_document = direct_only_fetch_document
 base.previous_item_useful = preserve_only_directly_verified
 base.search_discovery = search_discovery_without_pdds
 base.make_item = make_direct_item
+base.write_outputs = write_outputs_without_nas_lkg_loss
 
 if __name__ == "__main__":
     raise SystemExit(base.main())
