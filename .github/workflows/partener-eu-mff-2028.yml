@@ -5,6 +5,7 @@ on:
     - cron: '18 4,14 * * *'
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'partener-eu/ingest/mff_2028_source_registry.json'
       - 'partener-eu/ingest/mff_2028_probe.py'
@@ -14,6 +15,7 @@ permissions:
 
 jobs:
   monitor:
+    if: ${{ github.repository == 'mihaicismaru-bit/civora' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -31,16 +33,26 @@ jobs:
           git config user.name "civora-bot"
           git config user.email "actions@users.noreply.github.com"
           FILE=partener-eu/ingest/state/mff_2028_health.json
-          cp "$FILE" /tmp/mff_2028_health.json
+          PROBED_HEAD=$(git rev-parse HEAD)
+          CANDIDATE=$(mktemp)
+          trap 'rm -f "$CANDIDATE"' EXIT
+          cp "$FILE" "$CANDIDATE"
           git fetch origin main
-          git reset --hard origin/main
+          TARGET_HEAD=$(git rev-parse origin/main)
+          # The output belongs to the checked-out input and LKG. Never overwrite
+          # a newer ledger or use evidence from a superseded registry/probe/workflow.
+          for path in "$FILE" partener-eu/ingest/mff_2028_source_registry.json partener-eu/ingest/mff_2028_probe.py .github/workflows/partener-eu-mff-2028.yml; do
+            if ! git diff --quiet "$PROBED_HEAD" "$TARGET_HEAD" -- "$path"; then
+              echo "MFF_STALE_INPUT: $path changed; refusing stale write" >&2
+              exit 1
+            fi
+          done
+          git reset --hard "$TARGET_HEAD"
           mkdir -p partener-eu/ingest/state
-          cp /tmp/mff_2028_health.json "$FILE"
+          cp "$CANDIDATE" "$FILE"
           git add "$FILE"
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Persist MFF 2028-2034 source health"
-          for n in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep $((n*3))
-          done
-          exit 1
+          # Non-force push is a final race guard. Never rebase an already acquired
+          # observation onto a newer ledger; the next run must probe again.
+          git push origin HEAD:main
