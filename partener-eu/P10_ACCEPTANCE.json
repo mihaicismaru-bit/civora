@@ -15,7 +15,7 @@
     "autonomous_update_evidence": "COLLECTION_ACTIVE_NOT_YET_SUFFICIENT_FOR_CLOSURE"
   },
   "latest_qualifying_run": {
-    "utc": "2026-12-06T13:42:17Z",
+    "utc": "2026-12-06T15:57:42Z",
     "source_pass": 3,
     "source_degraded": 1,
     "source_fail": 3,
@@ -26,7 +26,7 @@
     "quarantined_source": "SRC-AFIR-ENERGY-2026 — AFIR — Schema de Energie; dependent material facts blocked fail-closed; SRC-PR-CENTRU-DIGITAL-2 — ADR Centru — Întreprinderi digitale Apel 2; dependent material facts blocked fail-closed; SRC-PR-CENTRU-ACTIUNI — ADR Centru — Acțiuni; dependent material facts blocked fail-closed"
   },
   "deployment_evidence": {
-    "utc": "2026-12-06T13:42:25Z",
+    "utc": "2026-12-06T15:57:52Z",
     "status": "PASS",
     "public_content_verified": true,
     "https_verified": true,
@@ -36,7 +36,7 @@
     "http_content_verified": true,
     "content_origin": "custom_https",
     "http_status": 200,
-    "final_url": "https://partener.eu/?p10_probe=20261206T134225Z",
+    "final_url": "https://partener.eu/?p10_probe=20261206T155752Z",
     "title": "PARTENER.EU — Găsește finanțări europene pentru investiția ta",
     "required_markers_present": true,
     "critical_assets_ok": true,
@@ -46,7 +46,7 @@
       {
         "id": "custom_https",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261206T134225Z",
+        "final_url": "https://partener.eu/?p10_probe=20261206T155752Z",
         "redirect_chain": [],
         "content_verified": true,
         "marker_ok": true,
@@ -57,12 +57,12 @@
       {
         "id": "custom_http",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261206T134225Z",
+        "final_url": "https://partener.eu/?p10_probe=20261206T155752Z",
         "redirect_chain": [
           {
             "http_status": 301,
-            "from_url": "http://partener.eu/?p10_probe=20261206T134225Z",
-            "to_url": "https://partener.eu/?p10_probe=20261206T134225Z"
+            "from_url": "http://partener.eu/?p10_probe=20261206T155752Z",
+            "to_url": "https://partener.eu/?p10_probe=20261206T155752Z"
           }
         ],
         "content_verified": true,
@@ -74,12 +74,12 @@
       {
         "id": "pages_origin",
         "http_status": 200,
-        "final_url": "https://partener.eu/?p10_probe=20261206T134225Z",
+        "final_url": "https://partener.eu/?p10_probe=20261206T155752Z",
         "redirect_chain": [
           {
             "http_status": 301,
-            "from_url": "https://mihaicismaru-bit.github.io/civora/?p10_probe=20261206T134225Z",
-            "to_url": "https://partener.eu/?p10_probe=20261206T134225Z"
+            "from_url": "https://mihaicismaru-bit.github.io/civora/?p10_probe=20261206T155752Z",
+            "to_url": "https://partener.eu/?p10_probe=20261206T155752Z"
           }
         ],
         "content_verified": true,
@@ -92,8 +92,8 @@
     "pages_workflow": {
       "status": "LIVE",
       "page_url": "https://partener.eu/",
-      "git_sha": "2447dfa10f655eae0214f52520ebfa3acdfaf7d9",
-      "observed_at": "2026-12-06T12:31:34.094038+00:00",
+      "git_sha": "fe425cb6ff775649f62bb7a15f1d05af32a0e642",
+      "observed_at": "2026-12-06T15:56:40.045976+00:00",
       "configure_outcome": "success",
       "upload_outcome": "success",
       "deploy_outcome": "success",
@@ -125,16 +125,16 @@
     "civora_v1_production_baseline_closed": false
   },
   "monitor_evidence": {
-    "utc": "2026-12-06T13:42:25Z",
-    "validation_run_started": "2026-12-06T13:42:17Z",
+    "utc": "2026-12-06T15:57:52Z",
+    "validation_run_started": "2026-12-06T15:57:42Z",
     "integrity": {
       "latest_history_equal": true,
-      "latest_sha256": "dfb825f4f1eecd23b7f7b0314e5ef0d4aef8d57ad28a91c5b88551262e700110",
-      "history_sha256": "dfb825f4f1eecd23b7f7b0314e5ef0d4aef8d57ad28a91c5b88551262e700110",
-      "history_path": "validation/history/20261206T134217Z.json",
+      "latest_sha256": "889dd88880c0eeb554d69c3003526e3d7e2ffc866de63236b968336813e8f753",
+      "history_sha256": "889dd88880c0eeb554d69c3003526e3d7e2ffc866de63236b968336813e8f753",
+      "history_path": "validation/history/20261206T155742Z.json",
       "source_state_checkpoint_equal": true,
-      "source_state_sha256": "44961f256b31fabea8ce7ba784b022c843ab6ef2737dbda4be992455440a457d",
-      "checkpoint_sha256": "44961f256b31fabea8ce7ba784b022c843ab6ef2737dbda4be992455440a457d",
+      "source_state_sha256": "6a28bc47711a2684022c5bb83c7f8cb591f426ed48019d4f0654a440ff360325",
+      "checkpoint_sha256": "6a28bc47711a2684022c5bb83c7f8cb591f426ed48019d4f0654a440ff360325",
       "frontend_regression_pass": true,
       "frontend_pass": 10,
       "frontend_total": 10,
@@ -142,7 +142,7 @@
     },
     "source_registry": {
       "observed_at": "2026-12-06T10:15:15.198195Z",
-      "age_seconds": 12430,
+      "age_seconds": 20557,
       "stale_after_seconds": 28800,
       "stale": false,
       "health": "DEGRADED",
@@ -398,7 +398,7 @@
       "material_facts_auto_promoted": false
     },
     "peo_calendar": {
-      "observed_at": "2026-12-05T22:39:22.798319+00:00",
+      "observed_at": "2026-12-06T15:28:11.077134+00:00",
       "status": "OK_OFFICIAL_OIR_COPY",
       "source": "https://oirvest.ro/wp-content/uploads/Calendarul-estimativ-consolidat-al-lansarilor-de-apeluri-de-proiecte.xlsx",
       "source_class": "OFFICIAL_INSTITUTIONAL_COPY_OIR_PECU_VEST",
@@ -412,7 +412,7 @@
       "publication_policy": "candidate-state-only; web material facts are not auto-promoted on scheduled hash changes"
     },
     "mipe": {
-      "observed_at": "2026-12-05T22:31:51.769145+00:00",
+      "observed_at": "2026-12-06T14:45:47.091962+00:00",
       "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
       "source_available": false,
       "candidate_count": 1,
