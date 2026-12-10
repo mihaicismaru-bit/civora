@@ -1,26 +1,26 @@
 {
   "schema_version": "1.0",
   "checkpoint": "PARTENER-EU-CIVORA-P10-0020",
-  "observed_at": "2026-12-09T21:43:40Z",
-  "validation_run_started": "2026-12-09T21:43:32Z",
+  "observed_at": "2026-12-10T04:15:54Z",
+  "validation_run_started": "2026-12-10T04:15:00Z",
   "integrity": {
     "latest_history_equal": true,
-    "latest_sha256": "4044045fa3e86dff2dc246223c64f33ccecdefb3604e91f1f2f67e93b31b2a42",
-    "history_sha256": "4044045fa3e86dff2dc246223c64f33ccecdefb3604e91f1f2f67e93b31b2a42",
-    "history_path": "validation/history/20261209T214332Z.json",
+    "latest_sha256": "3fbeed75314ea707ef24eabf6a3fa4bcb06ad2eb07f104c961f2bc466bc9df17",
+    "history_sha256": "3fbeed75314ea707ef24eabf6a3fa4bcb06ad2eb07f104c961f2bc466bc9df17",
+    "history_path": "validation/history/20261210T041500Z.json",
     "source_state_checkpoint_equal": true,
-    "source_state_sha256": "cc01930c38fadfc61bfc5a7f4e8a21ee77d10b571fc84a031c1d1b972727145c",
-    "checkpoint_sha256": "cc01930c38fadfc61bfc5a7f4e8a21ee77d10b571fc84a031c1d1b972727145c",
+    "source_state_sha256": "ea843dfd8fe66e4b2abb14bb6e474282bc94f9049336c23a60041e04c4dd2d10",
+    "checkpoint_sha256": "ea843dfd8fe66e4b2abb14bb6e474282bc94f9049336c23a60041e04c4dd2d10",
     "frontend_regression_pass": true,
     "frontend_pass": 10,
     "frontend_total": 10,
     "recovery_state_integrity": "PASS"
   },
   "source_registry": {
-    "observed_at": "2026-12-09T12:39:45.879431Z",
-    "age_seconds": 32634,
+    "observed_at": "2026-12-10T04:04:36.130822Z",
+    "age_seconds": 678,
     "stale_after_seconds": 28800,
-    "stale": true,
+    "stale": false,
     "health": "DEGRADED",
     "summary": {
       "total": 60,
@@ -29,7 +29,7 @@
       "fail": 16,
       "quarantined": 17,
       "low_information": 1,
-      "resolution_tasks_required": 4
+      "resolution_tasks_required": 6
     },
     "tier_counts": {
       "T1": {
@@ -38,7 +38,7 @@
         "degraded": 1,
         "fail": 11,
         "quarantined": 12,
-        "hash_changes": 5
+        "hash_changes": 7
       },
       "T1B": {
         "total": 13,
@@ -46,13 +46,15 @@
         "degraded": 0,
         "fail": 3,
         "quarantined": 3,
-        "hash_changes": 0
+        "hash_changes": 2
       }
     },
     "changed_source_ids": [
-      "SRC-MYSMIS-CALLS",
-      "SRC-ARACIP-SCHOOL-REGISTRY",
-      "SRC-INTERREG-ROHU",
+      "SRC-MAI-FED-CALLS",
+      "SRC-MAI-FED-GENERAL-GUIDE",
+      "SRC-MAI-FED-CALENDAR-INDEX",
+      "SRC-ADRVEST-PTJ-ACTIVE",
+      "SRC-ANOFM-VALCEA-STATS",
       "SRC-INTERREG-RORS"
     ],
     "missing_resolution_tasks": [],
@@ -375,7 +377,7 @@
   "summary": {
     "integrity_pass": true,
     "registry_health": "DEGRADED",
-    "registry_hash_changes": 4,
+    "registry_hash_changes": 6,
     "afir_hash_changes": 1,
     "peo_calendar_changes": 0,
     "mipe_health": "PASS",
