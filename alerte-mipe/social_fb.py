@@ -42,6 +42,7 @@ GH_REPO = os.environ.get("GH_REPO", "mihaicismaru-bit/civora")
 GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
 FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()   # opțional: dacă lipsește, îl luăm din token
 FB_PAGE_NAME = os.environ.get("FB_PAGE_NAME", "Partener European")
+FB_PAGE_USERNAME = "partenereuropean"  # facebook.com/partenereuropean
 FB_PAGE_TOKEN = os.environ.get("FB_PAGE_TOKEN", "").strip()
 FB_API = os.environ.get("FB_API", "v26.0")
 MAX_POSTS = int(os.environ.get("MAX_POSTS", "2"))
@@ -469,14 +470,35 @@ def check_page():
     global FB_PAGE_ID, FB_PAGE_TOKEN
     me = fb_get("me", "id,name")
     print(f"Secretul aparține: {me.get('name')}")
-    if (me.get("name") or "").strip() != FB_PAGE_NAME:
-        acc = fb_get("me/accounts", "id,name,access_token").get("data", [])
-        page = next((a for a in acc if (a.get("name") or "").strip() == FB_PAGE_NAME), None)
+    if FB_PAGE_NAME.lower() not in (me.get("name") or "").lower():
+        acc = fb_get("me/accounts", "id,name,username,link,access_token").get("data", [])
+        want = FB_PAGE_NAME.lower()
+        # Contul are mai multe pagini cu numele „Partener European”: alegem după ID sau după adresa
+        # facebook.com/partenereuropean; dacă rămân mai multe la fel, nu ghicim.
+        page = next((a for a in acc if FB_PAGE_ID and str(a.get("id")) == FB_PAGE_ID), None)
+        if not page and not FB_PAGE_ID:
+            page = next((a for a in acc if (a.get("username") or "").lower() == FB_PAGE_USERNAME
+                         or f"/{FB_PAGE_USERNAME}/" in (a.get("link") or "").lower().rstrip("/") + "/"), None)
+            same = [a for a in acc if want in (a.get("name") or "").lower()]
+            if not page and len(same) == 1:
+                page = same[0]
+            if not page and len(same) > 1:
+                ids = ", ".join(f"{a.get('id')} ({a.get('username') or a.get('link') or '-'})" for a in same)
+                raise RuntimeError(f"tokenul vede {len(same)} pagini numite {FB_PAGE_NAME} ({ids}) și niciuna nu e "
+                                   f"facebook.com/{FB_PAGE_USERNAME}; setează FB_PAGE_ID; nu public nimic")
         if not page:
-            raise RuntimeError(f"contul {me.get('name')} nu are acces la pagina {FB_PAGE_NAME}; nu public nimic")
+            seen = ", ".join(a.get("name") or "?" for a in acc) or "niciuna"
+            raise RuntimeError(f"tokenul lui {me.get('name')} nu are acces la pagina {FB_PAGE_NAME} "
+                               f"(pagini permise acestui token: {seen}). La Generate Access Token bifează și pagina "
+                               f"{FB_PAGE_NAME}; nu public nimic")
         FB_PAGE_TOKEN = page["access_token"]
         me = {"id": page["id"], "name": page["name"]}
         print("Tokenul paginii a fost derivat din tokenul de utilizator.")
+    elif not FB_PAGE_ID:
+        info = fb_get("me", "username,link")
+        if (info.get("username") or "").lower() != FB_PAGE_USERNAME and f"/{FB_PAGE_USERNAME}/" not in (info.get("link") or "").lower().rstrip("/") + "/":
+            raise RuntimeError(f"tokenul e al unei pagini {me.get('name')} ({me.get('id')}), dar nu al "
+                               f"facebook.com/{FB_PAGE_USERNAME}; setează FB_PAGE_ID; nu public nimic")
     if FB_PAGE_ID and str(me.get("id")) != FB_PAGE_ID:
         raise RuntimeError(f"pagina găsită ({me.get('id')}) nu e FB_PAGE_ID {FB_PAGE_ID}; nu public nimic")
     FB_PAGE_ID = str(me.get("id"))
