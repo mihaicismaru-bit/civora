@@ -47,3 +47,12 @@ Fără Docker: dacă DSM are `python3` (versiunea 3.8 sau mai nouă), sarcina po
 DRY_RUN=1 python3 mipe_alerte.py          # citește pagina reală, nu publică nimic
 DRY_RUN=1 SOURCE_FILE=pagina.html python3 mipe_alerte.py
 ```
+
+## Comunicate Fondul pentru Modernizare (MTI)
+
+Schemele FM (e-DRIVE, e-MOVE RO, vehicule cu emisii zero) nu apar în calendarul MFE.
+La fiecare rulare, colectorul citește și lista de comunicate FM de pe mt.ro și deschide
+un issue (etichete `alerta-mipe`, `fm-mti`) pentru comunicatele noi. Titlul primește
+`[PRIORITAR]` când comunicatul se potrivește cu `MTI_PRIORITATE`
+(implicit: e-DRIVE, e-MOVE, emisii zero, vehicul, autocar, autobuz, flotă).
+Prima rulare doar memorează lista. O eroare la mt.ro nu oprește alertele MFE.

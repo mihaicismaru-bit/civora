@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import html as html_mod
 import json
 import os
 import re
@@ -60,6 +61,11 @@ WATCHED = {"stare_apel": "stare", "start_date": "deschidere", "end_date": "înch
 SHORT = {"Program Educație și Ocupare": "PEO",
          "Program Incluziune și Demnitate Socială": "PIDS"}
 GUIDE_TYPES = {"PEO": "ghiduri_peos", "PIDS": "ghiduri_pids"}
+# Fondul pentru Modernizare (MTI): nu apare în calendarul MFE, deci urmărim comunicatele
+MTI_BASE = "https://www.mt.ro"
+MTI_URL = MTI_BASE + "/spatiul-media/comunicate-de-presa/fm-comunicate"
+MTI_PRIORITATE = re.compile(os.environ.get(
+    "MTI_PRIORITATE", r"e-?DRIVE|e-?MOVE|emisii zero|vehicul|autocar|autobuz|flot"), re.I)
 
 
 # ---------------------------------------------------------------- colectare
@@ -249,7 +255,7 @@ def put_file(path: str, content: str, message: str):
     gh("PUT", f"contents/{path}", payload)
 
 
-def send(title: str, body: str, labels=("alerta-mipe",)):
+def send(title: str, body: str, labels=("alerta-mipe",), source: str = URL):
     print(f"\n=== {title} ===\n{body}\n")
     if DRY_RUN or not GH_TOKEN:
         if not GH_TOKEN:
@@ -257,7 +263,7 @@ def send(title: str, body: str, labels=("alerta-mipe",)):
         if DRY_RUN:
             return
     if GH_TOKEN:
-        gh("POST", "issues", {"title": title, "body": body + f"\n\n---\nSursa: {URL}", "labels": list(labels)})
+        gh("POST", "issues", {"title": title, "body": body + f"\n\n---\nSursa: {source}", "labels": list(labels)})
     if NTFY_TOPIC:
         http(f"https://ntfy.sh/{NTFY_TOPIC}", data=title.encode(), method="POST",
              headers={"Title": "Alerte MIPE", "Click": f"https://github.com/{GH_REPO}/issues?q=label%3Aalerta-mipe"})
@@ -353,6 +359,56 @@ footer{{border-top:1px solid var(--line);margin-top:48px;color:var(--mut);font-s
 
 
 # ---------------------------------------------------------------- main
+# ---------------------------------------------------------------- comunicate MTI (FM)
+def parse_mti(html: str) -> list[tuple[str, str]]:
+    """(url, titlu) pentru fiecare comunicat din lista MTI, în ordinea de pe pagină."""
+    out, seen = [], set()
+    for href, alt in re.findall(
+            r'<a href="(/spatiul-media/comunicate-de-presa/fm-comunicate/[^"?#]+)">\s*<img[^>]*alt="([^"]*)"', html):
+        if href not in seen:
+            seen.add(href)
+            out.append((MTI_BASE + href, html_mod.unescape(alt).strip()))
+    return out
+
+
+def check_mti(state: dict, today: dt.date):
+    """Alertă pentru comunicatele FM noi. Erorile nu opresc alertele MFE."""
+    try:
+        if os.environ.get("MTI_SOURCE_FILE"):
+            page = Path(os.environ["MTI_SOURCE_FILE"]).read_text(encoding="utf-8")
+        else:
+            code, raw = http(MTI_URL)
+            if code != 200:
+                raise RuntimeError(f"HTTP {code}")
+            page = raw.decode("utf-8", "replace")
+        items = parse_mti(page)
+        if not items:
+            raise RuntimeError("nu am găsit comunicate (s-a schimbat pagina?)")
+    except Exception as e:
+        print(f"Comunicate MTI necitite: {e}", file=sys.stderr)
+        return
+    seen = state.get("mtiSeen")
+    urls = [u for u, _ in items]
+    state["mtiSeen"] = (urls + [u for u in (seen or []) if u not in urls])[:200]
+    if seen is None:  # prima rulare: doar memorăm, fără alertă
+        print(f"MTI: {len(items)} comunicate memorate (prima rulare).")
+        return
+    new = [(u, t) for u, t in items if u not in seen]
+    if not new:
+        print("MTI: niciun comunicat nou.")
+        return
+    prio = [x for x in new if MTI_PRIORITATE.search(x[1])]
+    rest = [x for x in new if x not in prio]
+    body = ""
+    if prio:
+        body += "## PRIORITAR (e-DRIVE, e-MOVE, vehicule)\n" + "".join(f"- [{t}]({u})\n" for u, t in prio)
+    if rest:
+        body += ("\n" if body else "") + "## Alte comunicate FM\n" + "".join(f"- [{t}]({u})\n" for u, t in rest)
+    tag = "[PRIORITAR] " if prio else ""
+    send(f"{tag}Fondul pentru Modernizare {today:%d.%m.%Y}: {len(new)} comunicate noi", body,
+         labels=("alerta-mipe", "fm-mti"), source=MTI_URL)
+
+
 def main() -> int:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     state_file = STATE_DIR / "state.json"
@@ -397,6 +453,7 @@ def main() -> int:
         else:
             print("Nicio schimbare.")
 
+    check_mti(state, today)
     if GH_TOKEN and not DRY_RUN:
         publish_snapshot(cur, now)
         try:
