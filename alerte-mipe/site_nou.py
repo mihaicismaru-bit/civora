@@ -269,7 +269,7 @@ const N=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function go(){{const t=N(q.value);let k=0;L.forEach(li=>{{const d=li.dataset;let ok=f=='all'||(f=='open'&&d.s=='open')||(f=='soon'&&d.s=='soon')||(f=='closing'&&d.c=='1')||(f=='opening'&&d.o=='1');
 ok=ok&&(!p.value||d.p==p.value)&&(!t||N(li.textContent).includes(t));li.hidden=!ok;if(ok)k++}});
 n.textContent=k+' apeluri';document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==f));
-const s=new URLSearchParams();if(f!='open')s.set('f',f);if(q.value)s.set('q',q.value);if(p.value)s.set('program',p.value);history.replaceState(null,'',s.toString()?'?'+s:location.pathname)}}
+const s=new URLSearchParams();if(f!='open')s.set('f',f);if(q.value)s.set('q',q.value);if(p.value)s.set('program',p.value);try{{history.replaceState(null,'',s.toString()?'?'+s:location.pathname)}}catch(e){{}}}}
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{{f=b.dataset.f;go()}});q.oninput=go;p.onchange=go;go()}})();
 </script>"""
     files["index.html"] = page("PARTENER.EU: finanțări europene deschise acum",
