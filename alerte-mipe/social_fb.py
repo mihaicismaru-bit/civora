@@ -40,7 +40,8 @@ WEB = ROOT / "partener-eu/web"
 
 GH_REPO = os.environ.get("GH_REPO", "mihaicismaru-bit/civora")
 GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
-FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()
+FB_PAGE_ID = os.environ.get("FB_PAGE_ID", "").strip()   # opțional: dacă lipsește, îl luăm din token
+FB_PAGE_NAME = os.environ.get("FB_PAGE_NAME", "Partener European")
 FB_PAGE_TOKEN = os.environ.get("FB_PAGE_TOKEN", "").strip()
 FB_API = os.environ.get("FB_API", "v26.0")
 MAX_POSTS = int(os.environ.get("MAX_POSTS", "2"))
@@ -349,16 +350,24 @@ def fb_get(path: str, fields: str) -> dict:
     return r
 
 
-def test_fb() -> int:
-    """Test fără nimic public: verifică tokenul și creează o postare NEPUBLICATĂ, apoi o șterge."""
-    if not (FB_PAGE_ID and FB_PAGE_TOKEN):
-        print("Lipsesc secretele FB_PAGE_ID / FB_PAGE_TOKEN.")
-        return 1
+def check_page():
+    """Tokenul trebuie să fie chiar tokenul paginii Partener European (nu de utilizator, nu altă pagină)."""
+    global FB_PAGE_ID
     me = fb_get("me", "id,name")
     print(f"Tokenul aparține: {me.get('name')} ({me.get('id')})")
-    if str(me.get("id")) != FB_PAGE_ID:
-        print("ATENȚIE: tokenul nu e al paginii din FB_PAGE_ID (poate e token de utilizator).")
+    if FB_PAGE_ID and str(me.get("id")) != FB_PAGE_ID:
+        raise RuntimeError(f"tokenul e al lui {me.get('name')}, nu al paginii {FB_PAGE_ID}; nu public nimic")
+    if not FB_PAGE_ID and (me.get("name") or "").strip() != FB_PAGE_NAME:
+        raise RuntimeError(f"tokenul e al lui {me.get('name')}, nu al paginii {FB_PAGE_NAME}; nu public nimic")
+    FB_PAGE_ID = str(me.get("id"))
+
+
+def test_fb() -> int:
+    """Test fără nimic public: verifică tokenul și creează o postare NEPUBLICATĂ, apoi o șterge."""
+    if not FB_PAGE_TOKEN:
+        print("Lipsește secretul FB_PAGE_TOKEN.")
         return 1
+    check_page()
     pid = fb(f"{FB_PAGE_ID}/feed", {"message": "Test automat partener.eu (nepublicat)", "published": "false"}).get("id")
     print(f"Postare nepublicată creată: {pid}")
     code, r = http("DELETE", f"https://graph.facebook.com/{FB_API}/{pid}?" +
@@ -374,11 +383,9 @@ def main() -> int:
         return test_fb()
     today = d(os.environ.get("TODAY")) or dt.date.today()
     st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
-    publish = FLAG.exists() and bool(FB_PAGE_ID and FB_PAGE_TOKEN)
+    publish = FLAG.exists() and bool(FB_PAGE_TOKEN)
     if publish:  # la fiecare rulare: tokenul trebuie să fie chiar al paginii, altfel nu publicăm nimic
-        me = fb_get("me", "id,name")
-        if str(me.get("id")) != FB_PAGE_ID:
-            raise RuntimeError(f"tokenul nu e al paginii {FB_PAGE_ID} (e al lui {me.get('name')}); nu public nimic")
+        check_page()
     data = json.loads(DATA.read_text(encoding="utf-8")) if DATA.exists() else {}
     calls = data.get("calls", [])
     gen = d(data.get("generatedAt"))
