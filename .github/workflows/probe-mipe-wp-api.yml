@@ -1,0 +1,56 @@
+name: PROBE MIPE WP API from GitHub-hosted runner
+
+# Test unic (2026-12-11): verifică dacă API-ul JSON public al mfe.gov.ro
+# răspunde de pe runner-ele GitHub. Nu scrie nimic în repo.
+on:
+  push:
+    branches: ['probe/mipe-wp-api-github-20261211']
+    paths: ['.github/workflows/probe-mipe-wp-api.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe mfe.gov.ro endpoints
+        shell: python
+        run: |
+          import json, time, urllib.request, urllib.error, re
+          UAS = {
+            'browser': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+            'python': 'Python-urllib/3',
+          }
+          urls = [
+            'https://mfe.gov.ro/wp-json/wp/v2/types',
+            'https://mfe.gov.ro/wp-json/wp/v2/ghiduri_peos?per_page=5&orderby=modified&_fields=id,modified,link,title',
+            'https://mfe.gov.ro/wp-json/wp/v2/ghiduri_pids?per_page=5&orderby=modified&_fields=id,modified,link,title',
+            'https://mfe.gov.ro/wp-json/wp/v2/posts?per_page=5&orderby=modified&_fields=id,modified,link',
+            'https://mfe.gov.ro/calendar-apeluri-de-finantare/?mca_view=list',
+          ]
+          ip = urllib.request.urlopen('https://api.ipify.org', timeout=10).read().decode()
+          print('runner IP', ip)
+          ok = 0
+          for ua_name, ua in UAS.items():
+            for u in urls:
+              t = time.time()
+              req = urllib.request.Request(u, headers={'User-Agent': ua, 'Accept': 'application/json,text/html'})
+              try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                  body = r.read()
+                  code = r.status; hdr = r.headers
+              except urllib.error.HTTPError as e:
+                body = e.read(); code = e.code; hdr = e.headers
+              except Exception as e:
+                print(f'[{ua_name}] ERR {u} {type(e).__name__}: {e}'); continue
+              ms = int((time.time()-t)*1000)
+              snippet = body[:160].decode('utf-8', 'replace').replace('\n', ' ')
+              cf = {k: hdr.get(k) for k in ('server', 'cf-ray', 'cf-mitigated', 'x-wp-total') if hdr.get(k)}
+              json_ok = False
+              try: json.loads(body); json_ok = True
+              except Exception: pass
+              if code == 200 and (json_ok or b'apeluri' in body): ok += 1
+              print(f'[{ua_name}] {code} {ms}ms bytes={len(body)} json={json_ok} {cf} {u}\n    {snippet}')
+          print(f'SUMMARY ok={ok}/{len(urls)*len(UAS)}')
