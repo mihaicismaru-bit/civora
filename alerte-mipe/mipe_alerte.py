@@ -39,6 +39,8 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 GH_REPO = os.environ.get("GH_REPO", "mihaicismaru-bit/civora")
 GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
+if not GH_TOKEN.startswith(("github_pat_", "ghp_")):  # gol sau text de umplere
+    GH_TOKEN = ""
 PROGRAME = re.compile(os.environ.get(
     "PROGRAME", r"Educa(ț|t)ie (ș|s)i Ocupare|Incluziune (ș|s)i Demnitate"), re.I)
 STATE_DIR = Path(os.environ.get("STATE_DIR", Path(__file__).resolve().parent / "state"))
@@ -220,8 +222,11 @@ def publish_snapshot(cur: dict[str, dict], observed_at: str):
 
 def send(title: str, body: str, labels=("alerta-mipe",)):
     print(f"\n=== {title} ===\n{body}\n")
-    if DRY_RUN:
-        return
+    if DRY_RUN or not GH_TOKEN:
+        if not GH_TOKEN:
+            print("(fără GH_TOKEN: alerta nu a fost publicată)")
+        if DRY_RUN:
+            return
     if GH_TOKEN:
         gh("POST", "issues", {"title": title, "body": body + f"\n\n---\nSursa: {URL}", "labels": list(labels)})
     if NTFY_TOPIC:
@@ -254,6 +259,11 @@ def main() -> int:
     prev = state.get("calls")
     notified = state.get("notified", {})
 
+    if prev is None and not GH_TOKEN and not DRY_RUN:
+        # fără token nu salvăm starea, ca prima rulare reală să trimită lista inițială
+        print(build_baseline(cur, today))
+        print(f"OK (test, fără token): {len(rows)} apeluri în calendar, {len(cur)} urmărite.")
+        return 0
     if prev is None:
         diff({}, cur, notified, today)  # marchează „se deschide/închide curând” ca deja anunțate
         send(f"Alerte MIPE: {len(cur)} apeluri urmărite (prima rulare)", build_baseline(cur, today))
