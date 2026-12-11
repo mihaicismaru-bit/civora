@@ -250,6 +250,8 @@ with tempfile.TemporaryDirectory() as td:
     clock = module.parse_date(payload.get("generatedAt"))
     if clock is None:
         raise AssertionError("decision products generatedAt is not parseable")
+    # build() judecă starea la momentul construirii, nu la data datelor
+    clock = max(clock, module.dt.datetime.now(module.dt.timezone.utc))
     expected_open = {
         str(row.get("id") or "")
         for row in publishable

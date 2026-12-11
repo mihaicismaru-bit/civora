@@ -326,6 +326,7 @@ def json_ld(value: dict[str, Any]) -> str:
 
 def common_nav(current: str = "") -> str:
     items = [
+        ("/calendar-apeluri/", "Calendar apeluri", "calendar"),
         ("/finantari/", "Finanțări", "finantari"),
         ("/finantari/deschise/", "Deschise acum", "deschise"),
         ("/finantari/in-pregatire/", "În pregătire", "pregatire"),
@@ -365,6 +366,9 @@ def breadcrumbs(items: list[tuple[str, str]]) -> tuple[str, dict[str, Any]]:
     )
 
 
+FRESHNESS_NOTE = ""  # setat în build(): data reală a datelor din dosare
+
+
 def page_shell(
     *,
     title: str,
@@ -393,6 +397,7 @@ def page_shell(
         f'<script type="application/ld+json">{json_ld(item)}</script>'
         for item in structured
     )
+    FRESHNESS_NOTE = globals()["FRESHNESS_NOTE"]
     return f"""<!doctype html>
 <html lang="ro">
 <head>
@@ -420,7 +425,7 @@ def page_shell(
   </div>
 </header>
 <main id="continut" class="staticMain">
-{body}
+{FRESHNESS_NOTE}{body}
 </main>
 <footer class="staticFooter">
   <div><b>PARTENER.EU</b> · Finanțări explicate pentru decizie, cu sursa oficială.</div>
@@ -613,7 +618,18 @@ def build(
     payload = json.loads(products_path.read_text(encoding="utf-8"))
     dossiers = payload.get("dossiers") or []
     news = payload.get("news") or []
-    generated = parse_date(payload.get("generatedAt")) or dt.datetime.now(dt.timezone.utc)
+    data_date = parse_date(payload.get("generatedAt")) or dt.datetime.now(dt.timezone.utc)
+    # Starea „deschis” se judecă la data construirii paginii, nu la data datelor:
+    # altfel un apel expirat rămâne „DESCHIS” cât timp colectarea e oprită.
+    generated = max(data_date, dt.datetime.now(dt.timezone.utc))
+    global FRESHNESS_NOTE
+    FRESHNESS_NOTE = (
+        '<p class="freshnessNote" role="note" style="margin:0 0 1rem;padding:.6rem .9rem;'
+        'border-left:4px solid #b7791f;background:#fffaf0">'
+        f"Date actualizate la <b>{data_date.astimezone(RO_TZ):%d.%m.%Y}</b>. "
+        'Pentru toate apelurile deschise și programate acum, vezi '
+        '<a href="/calendar-apeluri/">Calendarul apelurilor</a>, actualizat zilnic din sursa oficială MFE.</p>\n'
+    )
 
     for dirname in GENERATED_DIRS:
         shutil.rmtree(web_root / dirname, ignore_errors=True)
