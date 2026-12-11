@@ -1,0 +1,72 @@
+name: PARTENER.EU Facebook
+
+# Postări și reel-uri pentru pagina „Partener European”, generate din partener-eu/web/data/apeluri.json
+# (publicat zilnic de colectorul de pe NAS la ~07:00). Fără AI: șabloane fixe în alerte-mipe/social_fb.py.
+# Implicit doar PROPUNE (issue „fb-propunere” + reel ca artefact). Publică pe pagină doar dacă există
+# alerte-mipe/PUBLICA_FACEBOOK și secretele FB_PAGE_ID + FB_PAGE_TOKEN.
+
+on:
+  schedule:
+    - cron: "30 6 * * *"   # 08:30 ora României (iarna)
+  workflow_dispatch:
+    inputs:
+      reel:
+        description: "Generează și reelul azi"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: partener-eu-facebook
+  cancel-in-progress: false
+
+jobs:
+  facebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Zi cu reel?
+        id: zi
+        run: |
+          if [ "${{ inputs.reel }}" = "true" ] || [ "$(date -u +%u)" = "1" ]; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
+      - name: Unelte pentru reel (Chromium + ffmpeg)
+        if: steps.zi.outputs.reel == '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q "playwright==1.49.1"
+          python -m playwright install --with-deps chromium
+      - name: Postări Facebook
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          REEL: ${{ steps.zi.outputs.reel }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python alerte-mipe/social_fb.py
+      - name: Reel și texte (artefact, 14 zile)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facebook-${{ github.run_id }}
+          path: |
+            out/reel.mp4
+            out/postari.md
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Salvează starea (ce s-a postat)
+        if: always()
+        run: |
+          git config user.name "partener-eu-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add alerte-mipe/social/state.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "partener.eu: stare postări Facebook $(date -u +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done

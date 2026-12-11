@@ -64,3 +64,17 @@ Când există `alerte-mipe/PUBLICA_SITE_NOU` pe main, colectorul generează ziln
 și îl publică într-un singur commit în `partener-eu/web`. Fișele apelurilor închise se șterg.
 `site_nou.py` e adus de pe main la fiecare rulare (`SITE_NOU_URL`), așa că sarcina de pe NAS
 nu trebuie modificată. Previzualizare locală: `SITE_OUT=/tmp/site DRY_RUN=1 python3 mipe_alerte.py`.
+
+## Facebook „Partener European” (automat)
+
+- `site_nou.py` publică zilnic și `partener-eu/web/data/apeluri.json` (apelurile deschise și programate).
+- `.github/workflows/partener-eu-facebook.yml` rulează zilnic la 08:30 și pornește `social_fb.py`:
+  - alege cel mult 2 subiecte pe zi: apeluri care se închid în 1–7 zile, apeluri validate care se deschid în 3 zile și apeluri noi;
+  - scrie textele din șabloane fixe, fără AI, cu link spre fișa apelului;
+  - lunea randează un reel de ~20 s (Chromium + ffmpeg, pe GitHub, nu pe NAS).
+- **Implicit doar propune:** deschide un issue cu eticheta `fb-propunere`, iar reelul apare ca artefact al rulării.
+- **Publicarea automată** pornește doar dacă există `alerte-mipe/PUBLICA_FACEBOOK` și secretele `FB_PAGE_ID` și `FB_PAGE_TOKEN`.
+- **Siguranțe:**
+  - nimic nu se postează de două ori (`alerte-mipe/social/state.json`);
+  - dacă datele sunt mai vechi de 2 zile, nu se postează nimic și se deschide un issue;
+  - orice eroare deschide un issue.
