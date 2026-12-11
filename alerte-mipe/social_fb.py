@@ -194,6 +194,98 @@ def post_text(g: dict, today: dt.date) -> tuple[str, str]:
     return "\n".join(lines).replace("\n\n\n", "\n\n"), r0["url"]
 
 
+
+# ------------------------------------------------------------------ card de știre (model editorial, ca Vâlcea Clar)
+KIND = {"close": ("SE ÎNCHIDE CURÂND", "#9f2a1f"), "open": ("SE DESCHIDE", "#3d4a57"), "new": ("APEL NOU", "#0b5d63")}
+
+
+def _fonts_css() -> str:
+    f = (WEB / "fonts").as_uri()
+    return (f"@font-face{{font-family:Inter;font-weight:100 900;src:url({f}/inter-latin-wght-normal.woff2)}}"
+            f"@font-face{{font-family:Inter;font-weight:100 900;src:url({f}/inter-latin-ext-wght-normal.woff2);unicode-range:U+0100-02FF}}"
+            f"@font-face{{font-family:S4;font-weight:200 900;src:url({f}/source-serif-4-latin-wght-normal.woff2)}}"
+            f"@font-face{{font-family:S4;font-weight:200 900;src:url({f}/source-serif-4-latin-ext-wght-normal.woff2);unicode-range:U+0100-02FF}}")
+
+
+def _kicker(g: dict, today: dt.date) -> str:
+    when = g["date"]
+    if g["kind"] == "close":
+        return "Se închide mâine" if (when - today).days == 1 else f"Se închide {zi(when)}"
+    if g["kind"] == "open":
+        return f"Se deschide {zi(when)}"
+    return "Nou în calendarul MFE"
+
+
+def distinct(titles: list[str]) -> list[str]:
+    """Taie începutul comun al titlurilor dintr-un grup, ca să rămână partea care le deosebește."""
+    ws = [t.split() for t in titles]
+    n = 0
+    while all(len(w) > n + 2 for w in ws) and len({w[n] for w in ws}) == 1:
+        n += 1
+    out = [" ".join(w[n:]).lstrip("-–: ") for w in ws]
+    return [o[:1].upper() + o[1:] for o in out]
+
+
+def card_html(g: dict, today: dt.date) -> str:
+    """Card 1080×1080: antet cu sigla și rubrica, titlu mare serif, fapte cheie, subsol cu site-ul."""
+    e = html.escape
+    cs, r0 = g["calls"], g["calls"][0]
+    cat, col = KIND[g["kind"]]
+    many = len(cs) > 1
+    head = (f"{len(cs)} apeluri din {prog(r0)}" if many else cut(title(r0), 120))
+    size = 82 if len(head) <= 45 else 70 if len(head) <= 70 else 58 if len(head) <= 100 else 50
+    if many:
+        names = distinct([title(r) for r in cs[:4]])
+        body = "".join(f'<li><span>{e(cut(n, 70))}</span><b>{e(eur(r.get("buget_total_euro")) or "—")}</b></li>'
+                       for n, r in zip(names, cs[:4]))
+        body = f"<ul class=ls>{body}</ul>"
+    else:
+        rows = [("Buget", eur(r0.get("buget_total_euro")) or "—"), ("Program", prog(r0)),
+                ("Apel nr.", str(r0.get("nr_apel"))),
+                ("Termen" if status(r0, today) == "open" else "Deschidere",
+                 (d(r0.get("end_date")) if status(r0, today) == "open" else d(r0.get("start_date"))).strftime("%d.%m.%Y")
+                 if (d(r0.get("end_date")) and d(r0.get("start_date"))) else "—")]
+        body = "".join(f"<div class=row><span>{e(a)}</span><b>{e(b)}</b></div>" for a, b in rows)
+        if r0.get("stare_apel") != "VALIDAT":
+            body += "<p class=note>Date orientative: apelul e încă în pregătire în MySMIS.</p>"
+    mark = (WEB / "brand-mark-v2.svg").as_uri()
+    return f"""<!DOCTYPE html><html><head><meta charset=utf-8><style>{_fonts_css()}
+*{{box-sizing:border-box}}body{{margin:0;width:1080px;height:1080px;background:#f4f3ee;font-family:Inter;color:#15202b;
+position:relative;overflow:hidden}}.w{{position:absolute;inset:64px 72px;display:flex;flex-direction:column}}
+.hd{{display:flex;align-items:center;justify-content:space-between;padding-bottom:22px;border-bottom:2px solid #15202b}}
+.lg{{display:flex;align-items:center;gap:14px}}.lg img{{width:58px}}.lg b{{font:650 36px S4}}.lg b i{{font-style:normal;color:#0b5d63}}
+.cat{{font:800 22px Inter;letter-spacing:.12em;color:{col}}}.tick{{width:72px;height:7px;background:{col};margin:0}}
+.k{{font:700 34px Inter;color:{col};margin:44px 0 18px}}h1{{font:650 {size}px/1.08 S4;margin:0 0 48px;letter-spacing:-.01em}}
+.row{{display:flex;justify-content:space-between;border-top:1.5px solid #cfd5d9;padding:22px 0;font-size:32px}}
+.row span{{color:#56616c}}.row b{{font-weight:700;text-align:right;max-width:62%}}
+.ls{{list-style:none;margin:0;padding:0}}.ls li{{display:flex;justify-content:space-between;gap:30px;border-top:1.5px solid #cfd5d9;
+padding:22px 0;font-size:33px;line-height:1.3}}.ls b{{white-space:nowrap}}
+.note{{font-size:26px;color:#56616c;margin:18px 0 0}}
+.ft{{margin-top:auto;display:flex;justify-content:space-between;align-items:center;border-top:2px solid #15202b;padding-top:22px;
+font-size:28px;color:#56616c}}.ft b{{color:#0b5d63;font:700 32px Inter}}
+</style></head><body><div class=w>
+<div class=hd><div class=lg><img src="{mark}"><b>Partener<i>.eu</i></b></div><div class=cat>{cat}</div></div>
+<div class=tick></div><p class=k>{e(_kicker(g, today))}</p><h1>{e(head)}</h1>{body}
+<div class=ft><span>Fișa apelului, cu termene și buget</span><b>partener.eu</b></div>
+</div></body></html>"""
+
+
+def render_png(page_html: str, path: Path, w: int = 1080, h: int = 1080) -> Path:
+    from playwright.sync_api import sync_playwright
+    OUT.mkdir(exist_ok=True)
+    src = path.with_suffix(".html")
+    src.write_text(page_html, encoding="utf-8")
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": w, "height": h})
+        pg.goto(src.as_uri())
+        pg.evaluate("document.fonts.ready")
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=str(path))
+        b.close()
+    return path
+
+
 # ------------------------------------------------------------------ reel (Playwright + ffmpeg)
 def reel_calls(calls: list[dict], today: dt.date) -> list[dict]:
     """3 apeluri pentru reel: întâi cele care se închid în 10 zile, apoi cele mai mari deschise/în curând."""
@@ -219,7 +311,9 @@ def reel_html(cs: list[dict], today: dt.date) -> tuple[str, int]:
         else:
             lab, cls = f"Se deschide {zi(start)}", "o"
         b = eur(r.get("buget_total_euro")) or "—"
-        cards.append(f'<div class="sc c{i}"><span class="tag {cls}">{e(lab)}</span><h2>{e(cut(title(r), 110))}</h2>'
+        cards.append(f'<div class="sc c{i}"><div class=hd><div class=lg><img src="{mark}"><b>Partener<i>.eu</i></b></div>'
+                     f'<div class=cat>APEL {i + 1} DIN {len(cs)}</div></div><div class=tick></div>'
+                     f'<span class="tag {cls}">{e(lab)}</span><h2>{e(cut(title(r), 110))}</h2>'
                      f'<div class=row><span>Buget</span><b>{e(b)}</b></div>'
                      f'<div class=row><span>Program</span><b>{e(prog(r))}</b></div>'
                      f'<div class=row><span>Apel nr.</span><b>{e(str(r.get("nr_apel")))}</b></div></div>')
@@ -231,7 +325,7 @@ def reel_html(cs: list[dict], today: dt.date) -> tuple[str, int]:
 @font-face{{font-family:Inter;font-weight:100 900;src:url({font}/inter-latin-ext-wght-normal.woff2);unicode-range:U+0100-02FF}}
 @font-face{{font-family:S4;font-weight:200 900;src:url({font}/source-serif-4-latin-wght-normal.woff2)}}
 @font-face{{font-family:S4;font-weight:200 900;src:url({font}/source-serif-4-latin-ext-wght-normal.woff2);unicode-range:U+0100-02FF}}
-*{{box-sizing:border-box}}body{{margin:0;width:1080px;height:1920px;overflow:hidden;font-family:Inter;color:#15202b;background:#f3f5f4}}
+*{{box-sizing:border-box}}body{{margin:0;width:1080px;height:1920px;overflow:hidden;font-family:Inter;color:#15202b;background:#f4f3ee}}
 .sc{{position:absolute;inset:0;padding:150px 90px;opacity:0;display:flex;flex-direction:column;justify-content:center}}
 .bar{{position:absolute;top:0;left:0;height:14px;background:#0b5d63;animation:grow {dur}s linear forwards}}
 @keyframes grow{{from{{width:0}}to{{width:100%}}}}
@@ -245,6 +339,9 @@ def reel_html(cs: list[dict], today: dt.date) -> tuple[str, int]:
 .row{{display:flex;justify-content:space-between;border-top:2px solid #dfe3e7;padding:26px 0;font-size:46px}}.row b{{font-weight:700}}.row span{{color:#56616c}}
 .lock{{display:flex;align-items:center;gap:30px;justify-content:center}}.lock img{{width:150px}}.lock b{{font:650 100px S4}}.lock span{{color:#7fc7c9}}
 .cta{{font-size:50px;margin-top:60px;color:#c9d1d8;line-height:1.4}}
+.hd{{position:absolute;top:120px;left:90px;right:90px;display:flex;align-items:center;justify-content:space-between;padding-bottom:26px;border-bottom:3px solid #15202b}}
+.hd .lg{{display:flex;align-items:center;gap:18px}}.hd img{{width:80px}}.hd b{{font:650 50px S4}}.hd b i{{font-style:normal;color:#0b5d63}}
+.cat{{font:800 30px Inter;letter-spacing:.12em;color:#56616c}}.tick{{position:absolute;top:248px;left:90px;width:100px;height:9px;background:#9f2a1f}}
 </style></head><body><div class=bar></div>
 <div class="sc s1"><p class=k>FONDURI EUROPENE · {today:%d.%m.%Y}</p><h1>{n} apeluri de urmărit săptămâna aceasta</h1></div>
 {''.join(cards)}
@@ -325,6 +422,22 @@ def fb(path: str, fields: dict) -> dict:
     return r
 
 
+def fb_photo(png: Path, caption: str) -> str:
+    """Postare cu imagine (cardul) și textul cu linkul, ca la Vâlcea Clar."""
+    boundary = "----partenereu" + os.urandom(8).hex()
+    parts = []
+    for k, v in {"message": caption, "published": "true", "access_token": FB_PAGE_TOKEN}.items():
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="source"; filename="card.png"\r\n'
+                 f'Content-Type: image/png\r\n\r\n'.encode() + png.read_bytes() + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    code, r = http("POST", f"https://graph.facebook.com/{FB_API}/{FB_PAGE_ID}/photos", b"".join(parts),
+                   {"Content-Type": f"multipart/form-data; boundary={boundary}"}, timeout=300)
+    if code >= 300 or "error" in r:
+        raise RuntimeError(f"Facebook photos: {code} {str(r)[:300]}")
+    return r.get("post_id") or r.get("id", "")
+
+
 def fb_post(message: str, link: str) -> str:
     return fb(f"{FB_PAGE_ID}/feed", {"message": message, "link": link}).get("id", "")
 
@@ -351,15 +464,23 @@ def fb_get(path: str, fields: str) -> dict:
 
 
 def check_page():
-    """Tokenul trebuie să fie chiar tokenul paginii Partener European (nu de utilizator, nu altă pagină)."""
-    global FB_PAGE_ID
+    """Folosim tokenul paginii Partener European. Dacă secretul e un token de utilizator (admin al paginii),
+    derivăm tokenul paginii din /me/accounts; altă pagină sau alt cont = nu publicăm nimic."""
+    global FB_PAGE_ID, FB_PAGE_TOKEN
     me = fb_get("me", "id,name")
-    print(f"Tokenul aparține: {me.get('name')} ({me.get('id')})")
+    print(f"Secretul aparține: {me.get('name')}")
+    if (me.get("name") or "").strip() != FB_PAGE_NAME:
+        acc = fb_get("me/accounts", "id,name,access_token").get("data", [])
+        page = next((a for a in acc if (a.get("name") or "").strip() == FB_PAGE_NAME), None)
+        if not page:
+            raise RuntimeError(f"contul {me.get('name')} nu are acces la pagina {FB_PAGE_NAME}; nu public nimic")
+        FB_PAGE_TOKEN = page["access_token"]
+        me = {"id": page["id"], "name": page["name"]}
+        print("Tokenul paginii a fost derivat din tokenul de utilizator.")
     if FB_PAGE_ID and str(me.get("id")) != FB_PAGE_ID:
-        raise RuntimeError(f"tokenul e al lui {me.get('name')}, nu al paginii {FB_PAGE_ID}; nu public nimic")
-    if not FB_PAGE_ID and (me.get("name") or "").strip() != FB_PAGE_NAME:
-        raise RuntimeError(f"tokenul e al lui {me.get('name')}, nu al paginii {FB_PAGE_NAME}; nu public nimic")
+        raise RuntimeError(f"pagina găsită ({me.get('id')}) nu e FB_PAGE_ID {FB_PAGE_ID}; nu public nimic")
     FB_PAGE_ID = str(me.get("id"))
+    print(f"Public pe: {me.get('name')} ({FB_PAGE_ID})")
 
 
 def test_fb() -> int:
@@ -406,8 +527,9 @@ def main() -> int:
     md, posted = [], []
     for g in chosen:
         msg, link = post_text(g, today)
+        png = render_png(card_html(g, today), OUT / f"card-{len(md) + 1}.png")
         if publish:
-            pid = fb_post(msg, link)
+            pid = fb_photo(png, msg)
             posted.append(pid)
             md.append(f"### Publicat ({pid})\n\n```\n{msg}\n```")
         else:
