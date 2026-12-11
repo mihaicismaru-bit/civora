@@ -387,6 +387,7 @@ def check_mti(state: dict, today: dt.date):
     except Exception as e:
         print(f"Comunicate MTI necitite: {e}", file=sys.stderr)
         return
+    state["mtiItems"] = [list(x) for x in items[:15]]
     seen = state.get("mtiSeen")
     urls = [u for u, _ in items]
     state["mtiSeen"] = (urls + [u for u in (seen or []) if u not in urls])[:200]
@@ -397,6 +398,8 @@ def check_mti(state: dict, today: dt.date):
     if not new:
         print("MTI: niciun comunicat nou.")
         return
+    state.setdefault("siteLog", [])[:0] = [{"date": today.isoformat(), "text": f"Fondul pentru Modernizare: {t}", "url": u}
+                                           for u, t in new]
     prio = [x for x in new if MTI_PRIORITATE.search(x[1])]
     rest = [x for x in new if x not in prio]
     body = ""
@@ -407,6 +410,76 @@ def check_mti(state: dict, today: dt.date):
     tag = "[PRIORITAR] " if prio else ""
     send(f"{tag}Fondul pentru Modernizare {today:%d.%m.%Y}: {len(new)} comunicate noi", body,
          labels=("alerta-mipe", "fm-mti"), source=MTI_URL)
+
+
+SITE_NOU_URL = os.environ.get(
+    "SITE_NOU_URL", "https://raw.githubusercontent.com/mihaicismaru-bit/civora/main/alerte-mipe/site_nou.py")
+
+
+def load_site_nou():
+    """Generatorul de site stă lângă colector; pe NAS îl aducem din repo la fiecare rulare."""
+    here = Path(__file__).resolve().parent
+    if not os.environ.get("SITE_NOU_LOCAL"):
+        try:
+            code, raw = http(SITE_NOU_URL)
+            if code == 200 and b"def build_site" in raw:
+                (here / "site_nou.py").write_bytes(raw)
+        except Exception as e:
+            print(f"site_nou.py nu a putut fi actualizat: {e}", file=sys.stderr)
+    if str(here) not in sys.path:
+        sys.path.insert(0, str(here))
+    import site_nou
+    return site_nou
+
+
+SITE_PREFIX = "partener-eu/web/"
+SITE_FLAG = "alerte-mipe/PUBLICA_SITE_NOU"
+
+
+def site_log(state: dict, rows: list[dict], today: dt.date):
+    """Jurnalul paginii Noutăți: apeluri noi și modificări în tot calendarul (nu doar PEO/PIDS)."""
+    site_nou = load_site_nou()
+    cur = {key(r): slim(r) for r in rows}
+    prev = state.get("siteCalls")
+    log = state.setdefault("siteLog", [])
+    if prev is not None:
+        new, changed, _, _ = diff(prev, cur, {}, today)
+        entries = [{"date": today.isoformat(), "url": "/" + site_nou.call_path(r),
+                    "text": f"Apel nou {site_nou.short(r.get('program'))}: {(r.get('denumire_apel') or '').strip()}"} for r in new]
+        for r, ch in changed:
+            what = "; ".join(f"{lbl}: {a or '—'} → {b or '—'}" for lbl, a, b in ch if lbl != "denumire")
+            if what:
+                entries.append({"date": today.isoformat(), "url": "/" + site_nou.call_path(r),
+                                "text": f"{site_nou.short(r.get('program'))}: {(r.get('denumire_apel') or '').strip()} ({what})"})
+        log[:0] = entries
+    del log[300:]
+    state["siteCalls"] = cur
+
+
+def publish_site(state: dict, rows: list[dict], today: dt.date):
+    """Tot site-ul într-un singur commit pe main (git trees API). Doar dacă există SITE_FLAG pe main."""
+    site_nou = load_site_nou()
+    files = site_nou.build_site(rows, today, [tuple(x) for x in state.get("mtiItems", [])],
+                                state.get("siteLog", []), PRIORITATE)
+    paths = {SITE_PREFIX + k for k in files}
+    # fișele apelurilor care nu mai sunt deschise/programate se șterg (citim ce există acum pe main)
+    code, listing = gh("GET", f"contents/{SITE_PREFIX}apel?ref=main")
+    existing = {f"{SITE_PREFIX}apel/{x['name']}/index.html" for x in listing if x.get("type") == "dir"} if code == 200 else set()
+    gone = sorted(p for p in existing | set(state.get("sitePaths", [])) if p not in paths)
+    _, ref = gh("GET", "git/ref/heads/main")
+    base = ref["object"]["sha"]
+    _, commit = gh("GET", f"git/commits/{base}")
+    tree = [{"path": SITE_PREFIX + k, "mode": "100644", "type": "blob", "content": v} for k, v in files.items()]
+    tree += [{"path": p, "mode": "100644", "type": "blob", "sha": None} for p in gone]
+    _, new_tree = gh("POST", "git/trees", {"base_tree": commit["tree"]["sha"], "tree": tree})
+    if new_tree["sha"] == commit["tree"]["sha"]:
+        print("Site: nicio schimbare.")
+    else:
+        _, c = gh("POST", "git/commits", {"message": f"partener.eu: site actualizat din calendarul MFE {today:%d.%m.%Y}",
+                                          "tree": new_tree["sha"], "parents": [base]})
+        gh("PATCH", "git/refs/heads/main", {"sha": c["sha"]})
+        print(f"Site: {len(files)} fișiere publicate, {len(gone)} șterse.")
+    state["sitePaths"] = sorted(paths)
 
 
 def main() -> int:
@@ -454,9 +527,23 @@ def main() -> int:
             print("Nicio schimbare.")
 
     check_mti(state, today)
+    try:
+        site_log(state, rows, today)
+    except Exception as e:  # site-ul nu trebuie să blocheze alertele
+        print(f"Jurnal site necompletat: {e}", file=sys.stderr)
+    if os.environ.get("SITE_OUT"):  # previzualizare locală: scrie site-ul într-un dosar
+        site_nou = load_site_nou()
+        for k, v in site_nou.build_site(rows, today, [tuple(x) for x in state.get("mtiItems", [])],
+                                        state.get("siteLog", []), PRIORITATE).items():
+            f = Path(os.environ["SITE_OUT"]) / k
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(v, encoding="utf-8")
     if GH_TOKEN and not DRY_RUN:
         publish_snapshot(cur, now)
         try:
+            if gh("GET", f"contents/{SITE_FLAG}?ref=main")[0] == 200:
+                publish_site(state, rows, today)
+                raise StopIteration  # site-ul nou include și calendarul
             # pagina se publică doar după aprobare: fișierul-steag există pe main
             if gh("GET", "contents/alerte-mipe/PUBLICA_PAGINA?ref=main")[0] != 200:
                 raise RuntimeError("publicarea paginii nu e încă aprobată (lipsește alerte-mipe/PUBLICA_PAGINA)")
@@ -466,6 +553,8 @@ def main() -> int:
             if sig != prev_sig or (today - (_date(state.get("pageDate")) or dt.date.min)).days >= 7:
                 put_file(PAGE_PATH, html, f"partener.eu: calendar apeluri MFE {today:%d.%m.%Y}")
                 state["pageSignature"], state["pageDate"] = sig, today.isoformat()
+        except StopIteration:
+            pass
         except Exception as e:  # pagina nu trebuie să blocheze alertele
             print(f"Pagina partener.eu nu a fost publicată: {e}", file=sys.stderr)
     state.update({"calls": cur, "notified": notified, "lastSuccess": now, "lastErrorAlert": None})
