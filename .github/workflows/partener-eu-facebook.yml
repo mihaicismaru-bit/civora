@@ -48,12 +48,14 @@ jobs:
         run: |
           # reel: la cerere sau marți/vineri la rularea de seară
           if [ "${{ inputs.reel }}" = "true" ] || { [ "${{ github.event.schedule }}" = "30 17 * * 1-5" ] && { [ "$(date -u +%u)" = "2" ] || [ "$(date -u +%u)" = "5" ]; }; }; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
-      - name: Unelte pentru reel (Chromium + ffmpeg)
-        if: steps.zi.outputs.reel == '1'
+      - name: Chromium pentru carduri (imaginile postărilor)
+        if: ${{ !inputs.test }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install -q "playwright==1.49.1"
           python -m playwright install --with-deps chromium
+      - name: ffmpeg pentru reel
+        if: steps.zi.outputs.reel == '1'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Postări Facebook
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,6 +74,7 @@ jobs:
           name: facebook-${{ github.run_id }}
           path: |
             out/reel.mp4
+            out/card-*.png
             out/postari.md
           if-no-files-found: ignore
           retention-days: 14
