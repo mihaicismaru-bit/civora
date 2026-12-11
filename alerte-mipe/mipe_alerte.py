@@ -43,6 +43,9 @@ if not GH_TOKEN.startswith(("github_pat_", "ghp_")):  # gol sau text de umplere
     GH_TOKEN = ""
 PROGRAME = re.compile(os.environ.get(
     "PROGRAME", r"Educa(ț|t)ie (ș|s)i Ocupare|Incluziune (ș|s)i Demnitate"), re.I)
+PRIORITATE = re.compile(os.environ.get(
+    "PRIORITATE", r"(ș|s)coli pentru viitor"), re.I)
+PAGE_PATH = "partener-eu/web/calendar-apeluri/index.html"   # pagina publică partener.eu
 STATE_DIR = Path(os.environ.get("STATE_DIR", Path(__file__).resolve().parent / "state"))
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
@@ -171,7 +174,23 @@ def line(r: dict, extra: str = "") -> str:
             f"{fmt_money(r.get('buget_total_euro'))} · {r.get('tip_apel') or ''}{extra}{link}")
 
 
+def is_prio(r: dict) -> bool:
+    return bool(PRIORITATE.search(r.get("denumire_apel") or ""))
+
+
 def build_alert(new, changed, opening, closing) -> str:
+    groups = [new, changed, opening, closing]
+    prio = [[x for x in g if is_prio(x[0] if isinstance(x, tuple) else x)] for g in groups]
+    rest = [[x for x in g if not is_prio(x[0] if isinstance(x, tuple) else x)] for g in groups]
+    p = _sections(*prio)
+    r = _sections(*rest)
+    if p:
+        p = "## PRIORITAR\n\n" + p
+        return p + ("\n\n## Alte apeluri PEO/PIDS\n\n" + r if r else "")
+    return r
+
+
+def _sections(new, changed, opening, closing) -> str:
     out = []
     if new:
         out += [f"### Apeluri noi în calendar ({len(new)})", *[line(r) for r in new], ""]
@@ -192,7 +211,9 @@ def build_baseline(cur: dict[str, dict], today: dt.date) -> str:
     rows = sorted(cur.values(), key=lambda r: (r.get("start_date") or ""))
     open_ = [r for r in rows if (_date(r.get("start_date")) or today) <= today <= (_date(r.get("end_date")) or dt.date.min)]
     soon = [r for r in rows if (_date(r.get("start_date")) or dt.date.min) > today]
+    prio = [r for r in rows if is_prio(r)]
     out = ["Prima rulare: de acum primești alerte doar pentru schimbări.", "",
+           f"## PRIORITAR ({len(prio)})", *[line(r) for r in prio], "",
            f"### Deschise acum ({len(open_)})", *[line(r) for r in open_], "",
            f"### Programate să se deschidă ({len(soon)})", *[line(r) for r in soon]]
     return "\n".join(out)
@@ -220,6 +241,14 @@ def publish_snapshot(cur: dict[str, dict], observed_at: str):
     gh("PUT", f"contents/{SNAPSHOT_PATH}", payload)
 
 
+def put_file(path: str, content: str, message: str):
+    code, meta = gh("GET", f"contents/{path}?ref=main")
+    payload = {"message": message, "content": base64.b64encode(content.encode()).decode(), "branch": "main"}
+    if code == 200:
+        payload["sha"] = meta["sha"]
+    gh("PUT", f"contents/{path}", payload)
+
+
 def send(title: str, body: str, labels=("alerta-mipe",)):
     print(f"\n=== {title} ===\n{body}\n")
     if DRY_RUN or not GH_TOKEN:
@@ -232,6 +261,95 @@ def send(title: str, body: str, labels=("alerta-mipe",)):
     if NTFY_TOPIC:
         http(f"https://ntfy.sh/{NTFY_TOPIC}", data=title.encode(), method="POST",
              headers={"Title": "Alerte MIPE", "Click": f"https://github.com/{GH_REPO}/issues?q=label%3Aalerta-mipe"})
+
+
+# ---------------------------------------------------------------- pagina partener.eu
+def _esc(v) -> str:
+    import html as _h
+    return _h.escape(str(v if v is not None else ""))
+
+
+def _ro_date(s) -> str:
+    d = _date(s)
+    return d.strftime("%d.%m.%Y") if d else "—"
+
+
+def build_page(rows: list[dict], today: dt.date) -> tuple[str, str]:
+    """Pagină statică: apeluri deschise și programate din calendarul oficial MFE."""
+    import hashlib
+    def state_of(r):
+        s, e = _date(r.get("start_date")), _date(r.get("end_date"))
+        if s and e and s <= today <= e:
+            return "open"
+        if s and s > today:
+            return "soon"
+        return None
+    sel = [r for r in rows if state_of(r)]
+    sel.sort(key=lambda r: (r.get("program") or "", r.get("start_date") or "", r.get("denumire_apel") or ""))
+    sig = hashlib.sha256(json.dumps([[r.get(f) for f in ("program", "nr_apel", "denumire_apel", "stare_apel", "start_date", "end_date", "buget_total_euro")] + [state_of(r)] for r in sel], ensure_ascii=False).encode()).hexdigest()
+
+    def row(r):
+        est = r.get("stare_apel") != "VALIDAT"
+        badge = '<span class="b est">estimativ</span>' if est else '<span class="b ok">confirmat</span>'
+        prio = ' class="prio"' if PRIORITATE.search(r.get("denumire_apel") or "") else ""
+        return (f"<tr{prio}><td>{_esc(r.get('denumire_apel','').strip())}"
+                f"<div class=m>{_esc(r.get('tip_apel') or '')}{' · ' + _esc(r.get('zona_geografica')) if r.get('zona_geografica') else ''}</div></td>"
+                f"<td class=n>{_ro_date(r.get('start_date'))}</td><td class=n>{_ro_date(r.get('end_date'))}</td>"
+                f"<td class=n>{_esc(fmt_money(r.get('buget_total_euro')))}</td><td>{badge}</td></tr>")
+
+    def block(kind, title):
+        items = [r for r in sel if state_of(r) == kind]
+        out = [f'<h2 id="{kind}">{title} <span class=c>{len(items)}</span></h2>']
+        prog = None
+        for r in items:
+            if r.get("program") != prog:
+                if prog is not None:
+                    out.append("</tbody></table></div>")
+                prog = r.get("program")
+                out.append(f'<h3>{_esc(prog)}</h3><div class=tw><table><thead><tr><th>Apel</th><th>Deschidere</th>'
+                           f'<th>Închidere</th><th>Buget total</th><th>Dată</th></tr></thead><tbody>')
+            out.append(row(r))
+        if prog is not None:
+            out.append("</tbody></table></div>")
+        return "\n".join(out)
+
+    n_open = sum(1 for r in sel if state_of(r) == "open")
+    n_soon = len(sel) - n_open
+    html = f"""<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendarul apelurilor de finanțare MFE: deschise și programate · PARTENER.EU</title>
+<meta name="description" content="{n_open} apeluri deschise și {n_soon} programate în programele europene gestionate de MFE, din calendarul oficial, actualizat zilnic.">
+<link rel="canonical" href="https://partener.eu/calendar-apeluri/">
+<style>
+:root{{--ink:#14202b;--mut:#5b6875;--line:#e3e7eb;--acc:#0b5cad;--bg:#fff;--soft:#f5f7f9}}
+*{{box-sizing:border-box}}body{{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}}
+header{{border-bottom:1px solid var(--line)}}header .w{{display:flex;align-items:center;gap:24px;flex-wrap:wrap}}
+.brand{{font-weight:800;color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:8px}}.brand span{{color:var(--acc)}}
+nav a{{color:var(--mut);text-decoration:none;margin-right:16px;font-size:15px}}nav a:hover{{color:var(--acc)}}
+.w{{max-width:1080px;margin:0 auto;padding:16px 20px}}h1{{font-size:30px;line-height:1.2;margin:28px 0 8px}}
+.lead{{color:var(--mut);max-width:720px;margin:0 0 8px}}.src{{font-size:14px;color:var(--mut)}}.src a{{color:var(--acc)}}
+.jump a{{display:inline-block;margin:12px 12px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--ink)}}
+h2{{font-size:22px;margin:40px 0 4px}}h3{{font-size:16px;margin:24px 0 8px;color:var(--mut)}}.c{{color:var(--mut);font-weight:400}}
+.tw{{overflow-x:auto}}table{{width:100%;border-collapse:collapse;font-size:15px}}th{{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px}}
+td{{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}}td.n{{white-space:nowrap;font-variant-numeric:tabular-nums}}
+.m{{font-size:13px;color:var(--mut)}}tr.prio td{{background:#fff8e6}}
+.b{{font-size:12px;padding:2px 6px;border-radius:4px;white-space:nowrap}}.ok{{background:#e6f4ea;color:#1e6b34}}.est{{background:var(--soft);color:var(--mut)}}
+footer{{border-top:1px solid var(--line);margin-top:48px;color:var(--mut);font-size:14px}}
+</style></head><body>
+<header><div class=w><a class=brand href="/"><img src="/brand-mark-v1.svg" alt="" width="26" height="26">PARTENER<span>.EU</span></a>
+<nav><a href="/calendar-apeluri/">Calendar apeluri</a><a href="/finantari/">Finanțări</a><a href="/dosare/">Dosare</a></nav></div></header>
+<main class=w>
+<h1>Calendarul apelurilor de finanțare</h1>
+<p class=lead>{n_open} apeluri sunt deschise acum și {n_soon} sunt programate în programele europene 2021–2027 gestionate de Ministerul Investițiilor și Proiectelor Europene.</p>
+<p class=src>Sursa: <a href="https://mfe.gov.ro/calendar-apeluri-de-proiecte/" rel="noopener">calendarul oficial de apeluri MFE</a>, generat din MySMIS. Datele marcate „estimativ” sunt pentru apeluri încă în configurare în MySMIS. Verificăm calendarul zilnic; pagina a fost actualizată la {today:%d.%m.%Y}. Înainte de depunere, verifică ghidul solicitantului pe site-ul autorității de management.</p>
+<div class=jump><a href="#open">Deschise acum ({n_open})</a><a href="#soon">Programate ({n_soon})</a></div>
+{block("open", "Deschise acum")}
+{block("soon", "Programate")}
+</main>
+<footer><div class=w>PARTENER.EU · informații preluate din surse oficiale · <a href="/">acasă</a></div></footer>
+</body></html>
+"""
+    return html, sig
 
 
 # ---------------------------------------------------------------- main
@@ -272,7 +390,8 @@ def main() -> int:
         body = build_alert(new, changed, opening, closing)
         if body:
             n = len(new) + len(changed) + len(opening) + len(closing)
-            send(f"Alerte MIPE {today:%d.%m.%Y}: {len(new)} noi, {len(changed)} modificate, "
+            tag = "[PRIORITAR] " if body.startswith("## PRIORITAR") else ""
+            send(f"{tag}Alerte MIPE {today:%d.%m.%Y}: {len(new)} noi, {len(changed)} modificate, "
                  f"{len(opening)} se deschid, {len(closing)} se închid", body)
             print(f"{n} elemente în alertă")
         else:
@@ -280,6 +399,18 @@ def main() -> int:
 
     if GH_TOKEN and not DRY_RUN:
         publish_snapshot(cur, now)
+        try:
+            # pagina se publică doar după aprobare: fișierul-steag există pe main
+            if gh("GET", "contents/alerte-mipe/PUBLICA_PAGINA?ref=main")[0] != 200:
+                raise RuntimeError("publicarea paginii nu e încă aprobată (lipsește alerte-mipe/PUBLICA_PAGINA)")
+            html, sig = build_page(rows, today)
+            prev_sig = state.get("pageSignature")
+            # republicăm când se schimbă datele sau o dată pe săptămână (data verificării)
+            if sig != prev_sig or (today - (_date(state.get("pageDate")) or dt.date.min)).days >= 7:
+                put_file(PAGE_PATH, html, f"partener.eu: calendar apeluri MFE {today:%d.%m.%Y}")
+                state["pageSignature"], state["pageDate"] = sig, today.isoformat()
+        except Exception as e:  # pagina nu trebuie să blocheze alertele
+            print(f"Pagina partener.eu nu a fost publicată: {e}", file=sys.stderr)
     state.update({"calls": cur, "notified": notified, "lastSuccess": now, "lastErrorAlert": None})
     state_file.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
     print(f"OK: {len(rows)} apeluri în calendar, {len(cur)} urmărite.")
