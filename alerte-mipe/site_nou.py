@@ -15,6 +15,7 @@ import urllib.parse
 
 BASE = "https://partener.eu"
 MFE_CAL = "https://mfe.gov.ro/calendar-apeluri-de-proiecte/"
+FACEBOOK = "https://www.facebook.com/partenereuropean"
 SOON_OPEN_DAYS = 30
 SOON_CLOSE_DAYS = 14
 
@@ -129,6 +130,9 @@ dl.f dt,dl.f dd{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}dl.f
 .it a.t{font-weight:600;font-size:17px;line-height:1.4;text-decoration:none;color:var(--ink)}.it a.t:hover{color:var(--acc);text-decoration:underline}
 .it .r{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:6px;align-items:center;font-variant-numeric:tabular-nums}
 .it.prio{background:var(--goldbg);box-shadow:inset 3px 0 var(--gold);padding-left:14px}
+.share{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0 0}
+.fb{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:6px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+.fb:hover{background:var(--acc2);color:#fff}
 ul{padding-left:20px}li{margin:4px 0}
 footer{background:var(--ink);color:#c9d1d8;margin-top:56px;font-size:14px}footer .w{padding-top:28px;padding-bottom:28px}
 footer a{color:#fff}footer b{color:#fff}
@@ -204,7 +208,10 @@ def page(title: str, desc: str, path: str, body: str, today: dt.date, nav: str =
 <meta name="theme-color" content="#0b5d63">
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:type" content="website"><meta property="og:site_name" content="Partener.eu"><meta property="og:locale" content="ro_RO">
 <meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{BASE}/{path}">
+<meta property="og:image" content="{BASE}/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>{CSS}</style>{extra_head}</head><body>
 <header><div class=w><a class=brand href="/"><img src="/brand-mark-v2.svg" alt="" width="34" height="34"><b>Partener<span>.eu</span></b></a>
 <nav aria-label="Navigație principală">{links}</nav></div></header>
@@ -213,7 +220,7 @@ def page(title: str, desc: str, path: str, body: str, today: dt.date, nav: str =
 {body}
 </main>
 <footer><div class=w><b>Partener.eu</b> · finanțări europene din surse oficiale, verificate zilnic · actualizat la {today:%d.%m.%Y}<br>
-<a href="/romana-pentru-munca/">Română pentru Muncă</a> · <a href="https://eucons.ro/evaluare-proiect/">Ajutor la scrierea proiectului</a></div></footer>
+<a href="{FACEBOOK}" rel="noopener">Urmărește-ne pe Facebook</a> · <a href="/romana-pentru-munca/">Română pentru Muncă</a> · <a href="https://eucons.ro/evaluare-proiect/">Ajutor la scrierea proiectului</a></div></footer>
 </body></html>
 """
 
@@ -353,6 +360,8 @@ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{{f=b.dataset.f;go()
         body = (f"<p class=m><a href='/?f=all&program={prog_slug(r.get('program'))}'>← {esc(short(r.get('program')))}</a></p>"
                 f"<h1>{esc(name)}</h1><dl class=f>{dl}</dl>"
                 + ('<p class=note>Datele sunt estimative până când apelul e validat în MySMIS. Verifică ghidul înainte de a planifica.</p>' if est else '')
+                + f"<p class=share><a class=fb href='https://www.facebook.com/sharer/sharer.php?u={urllib.parse.quote(BASE + '/' + call_path(r), safe='')}' rel='noopener'>Distribuie pe Facebook</a>"
+                f" <a href='{FACEBOOK}' rel='noopener'>Urmărește Partener European</a></p>"
                 + f"<h2>Surse</h2><ul><li><a href='{MFE_CAL}'>Calendarul oficial MFE</a></li>"
                 f"<li><a href='https://mfe.gov.ro/?s={q}'>Caută ghidul solicitantului pe mfe.gov.ro</a></li>"
                 f"<li><a href='https://mysmis2021.gov.ro/'>MySMIS 2021 (depunere)</a></li></ul>"
