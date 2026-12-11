@@ -375,7 +375,11 @@ def main() -> int:
     today = d(os.environ.get("TODAY")) or dt.date.today()
     st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     publish = FLAG.exists() and bool(FB_PAGE_ID and FB_PAGE_TOKEN)
-    data = json.loads(DATA.read_text(encoding="utf-8"))
+    if publish:  # la fiecare rulare: tokenul trebuie să fie chiar al paginii, altfel nu publicăm nimic
+        me = fb_get("me", "id,name")
+        if str(me.get("id")) != FB_PAGE_ID:
+            raise RuntimeError(f"tokenul nu e al paginii {FB_PAGE_ID} (e al lui {me.get('name')}); nu public nimic")
+    data = json.loads(DATA.read_text(encoding="utf-8")) if DATA.exists() else {}
     calls = data.get("calls", [])
     gen = d(data.get("generatedAt"))
     # date vechi sau suspecte = nu postăm nimic (colectorul de pe NAS n-a rulat)
@@ -405,7 +409,8 @@ def main() -> int:
             st["done"][k] = today.isoformat()
         save(st)  # după fiecare postare, ca o eroare ulterioară să nu ducă la dubluri
 
-    reel_day = os.environ.get("REEL") == "1" or (today.weekday() == 0 and st.get("lastReel") != today.isoformat())
+    # ziua și ora reelului le decide workflow-ul (REEL=1); o singură dată pe zi
+    reel_day = os.environ.get("REEL") == "1" and st.get("lastReel") != today.isoformat()
     if reel_day:
         cs = reel_calls(calls, today)
         if cs:
