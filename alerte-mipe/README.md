@@ -56,3 +56,11 @@ un issue (etichete `alerta-mipe`, `fm-mti`) pentru comunicatele noi. Titlul prim
 `[PRIORITAR]` când comunicatul se potrivește cu `MTI_PRIORITATE`
 (implicit: e-DRIVE, e-MOVE, emisii zero, vehicul, autocar, autobuz, flotă).
 Prima rulare doar memorează lista. O eroare la mt.ro nu oprește alertele MFE.
+
+## Site-ul partener.eu (site_nou.py)
+
+Când există `alerte-mipe/PUBLICA_SITE_NOU` pe main, colectorul generează zilnic tot site-ul
+(acasă cu filtre, calendar, fișe de apel, Fondul pentru Modernizare, noutăți, 404, sitemap)
+și îl publică într-un singur commit în `partener-eu/web`. Fișele apelurilor închise se șterg.
+`site_nou.py` e adus de pe main la fiecare rulare (`SITE_NOU_URL`), așa că sarcina de pe NAS
+nu trebuie modificată. Previzualizare locală: `SITE_OUT=/tmp/site DRY_RUN=1 python3 mipe_alerte.py`.
