@@ -469,11 +469,16 @@ def check_page():
     global FB_PAGE_ID, FB_PAGE_TOKEN
     me = fb_get("me", "id,name")
     print(f"Secretul aparține: {me.get('name')}")
-    if (me.get("name") or "").strip() != FB_PAGE_NAME:
+    if FB_PAGE_NAME.lower() not in (me.get("name") or "").lower():
         acc = fb_get("me/accounts", "id,name,access_token").get("data", [])
-        page = next((a for a in acc if (a.get("name") or "").strip() == FB_PAGE_NAME), None)
+        want = FB_PAGE_NAME.lower()
+        page = next((a for a in acc if (FB_PAGE_ID and str(a.get("id")) == FB_PAGE_ID)
+                     or want in (a.get("name") or "").lower()), None)
         if not page:
-            raise RuntimeError(f"contul {me.get('name')} nu are acces la pagina {FB_PAGE_NAME}; nu public nimic")
+            seen = ", ".join(a.get("name") or "?" for a in acc) or "niciuna"
+            raise RuntimeError(f"tokenul lui {me.get('name')} nu are acces la pagina {FB_PAGE_NAME} "
+                               f"(pagini permise acestui token: {seen}). La Generate Access Token bifează și pagina "
+                               f"{FB_PAGE_NAME}; nu public nimic")
         FB_PAGE_TOKEN = page["access_token"]
         me = {"id": page["id"], "name": page["name"]}
         print("Tokenul paginii a fost derivat din tokenul de utilizator.")
