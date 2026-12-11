@@ -90,7 +90,7 @@ a{color:var(--acc);text-underline-offset:2px}a:hover{color:var(--acc2)}
 header{border-top:4px solid var(--acc);border-bottom:1px solid var(--line);background:#fff}
 header .w{display:flex;align-items:center;gap:32px;flex-wrap:wrap;min-height:68px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;letter-spacing:.01em;font-size:18px}
-.brand b{font-weight:750}.brand span{color:var(--acc)}
+.brand b{font:650 23px/1 var(--serif);letter-spacing:-.01em}.brand span{color:var(--acc)}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{color:var(--mut);text-decoration:none;font-weight:500;font-size:15px;padding:22px 10px 20px;border-bottom:2px solid transparent}
 nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-bottom-color:var(--acc)}
@@ -200,19 +200,19 @@ def page(title: str, desc: str, path: str, body: str, today: dt.date, nav: str =
     return f"""<!DOCTYPE html>
 <html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)} · PARTENER.EU</title><meta name="description" content="{esc(desc)}">
-<link rel="canonical" href="{BASE}/{path}"><link rel="icon" type="image/svg+xml" href="/brand-mark-v1.svg">
+<link rel="canonical" href="{BASE}/{path}"><link rel="icon" type="image/svg+xml" href="/brand-mark-v2.svg">
 <meta name="theme-color" content="#0b5d63">
 <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{BASE}/{path}">
 <style>{CSS}</style>{extra_head}</head><body>
-<header><div class=w><a class=brand href="/"><img src="/brand-mark-v1.svg" alt="" width="28" height="28"><b>PARTENER<span>.EU</span></b></a>
+<header><div class=w><a class=brand href="/"><img src="/brand-mark-v2.svg" alt="" width="34" height="34"><b>Partener<span>.eu</span></b></a>
 <nav aria-label="Navigație principală">{links}</nav></div></header>
 {f'<div class=head><div class=w>{head}</div></div>' if head else ''}
 <main class=w>
 {body}
 </main>
-<footer><div class=w><b>PARTENER.EU</b> · finanțări europene din surse oficiale, verificate zilnic · actualizat la {today:%d.%m.%Y}<br>
+<footer><div class=w><b>Partener.eu</b> · finanțări europene din surse oficiale, verificate zilnic · actualizat la {today:%d.%m.%Y}<br>
 <a href="/romana-pentru-munca/">Română pentru Muncă</a> · <a href="https://eucons.ro/evaluare-proiect/">Ajutor la scrierea proiectului</a></div></footer>
 </body></html>
 """
