@@ -95,6 +95,27 @@ def history_path(report: dict[str, Any]) -> pathlib.Path | None:
     return HISTORY / f"{stamp}.json"
 
 
+def mipe_monitor_projection(state: Any) -> dict[str, Any]:
+    """Report acquisition health, not publication authority or evidence freshness."""
+    state = state if isinstance(state, dict) else {}
+    run = state.get("lastRun")
+    run = run if isinstance(run, dict) else {}
+    status = state.get("status")
+    available = run.get("sourceAvailable") is True
+    healthy = (
+        isinstance(status, str)
+        and status in {"OK", "OK_NO_NEW_RELEVANT_ITEMS"}
+        and run.get("status") == status
+        and available
+    )
+    return {
+        "status": status if isinstance(status, str) and status else "UNKNOWN",
+        "source_available": available,
+        "last_known_good_preserved": run.get("lastKnownGoodPreserved") is True,
+        "health": "PASS" if healthy else "DEGRADED_FAIL_CLOSED",
+    }
+
+
 def task_is_fail_closed(path: pathlib.Path) -> bool:
     task = load(path, {}) or {}
     allowed = task.get("automatic_material_fact_update_allowed")
@@ -190,8 +211,9 @@ def main() -> int:
         errors.append("PEO calendar changes lack fail-closed resolution task")
 
     mipe = load(INGEST_STATE / "mipe_state.json", {}) or {}
-    mipe_last = mipe.get("lastRun") or {}
-    mipe_status = mipe.get("status") or mipe_last.get("status") or "UNKNOWN"
+    mipe_last = mipe.get("lastRun") or {} if isinstance(mipe, dict) else {}
+    mipe_last = mipe_last if isinstance(mipe_last, dict) else {}
+    mipe_projection = mipe_monitor_projection(mipe)
 
     mff = load(INGEST_STATE / "mff_2028_health.json", {}) or {}
     mff_rows = mff.get("sources") or []
@@ -309,13 +331,10 @@ def main() -> int:
         },
         "mipe": {
             "observed_at": mipe_last.get("observedAt"),
-            "status": mipe_status,
-            "source_available": bool(mipe_last.get("sourceAvailable")),
+            **mipe_projection,
             "candidate_count": mipe_last.get("candidateCount"),
             "parsed_relevant_count": mipe_last.get("parsedRelevantCount"),
             "published_item_count": mipe_last.get("publishedItemCount"),
-            "last_known_good_preserved": mipe_status == "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED",
-            "health": "DEGRADED_FAIL_CLOSED" if mipe_status == "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED" else "PASS",
         },
         "mff_2028_2034": {
             "observed_at": mff.get("observed_at"),
@@ -352,7 +371,7 @@ def main() -> int:
             "registry_hash_changes": len(changed_rows),
             "afir_hash_changes": len(afir_changed),
             "peo_calendar_changes": peo_change_count,
-            "mipe_health": "DEGRADED_FAIL_CLOSED" if mipe_status == "SOURCE_UNAVAILABLE_LAST_KNOWN_GOOD_PRESERVED" else "PASS",
+            "mipe_health": mipe_projection["health"],
             "autonomous_orchestration_configured": workflow_run_integrated and scheduled_validation_configured and peo_candidate_state_only,
             "policy_errors": errors,
             "critical_policy_fail": bool(errors),
