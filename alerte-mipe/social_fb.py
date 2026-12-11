@@ -341,8 +341,37 @@ def fb_reel(mp4: Path, description: str) -> str:
     return vid
 
 
+def fb_get(path: str, fields: str) -> dict:
+    code, r = http("GET", f"https://graph.facebook.com/{FB_API}/{path}?" +
+                   urllib.parse.urlencode({"fields": fields, "access_token": FB_PAGE_TOKEN}))
+    if code >= 300 or "error" in r:
+        raise RuntimeError(f"Facebook GET {path}: {code} {str(r)[:300]}")
+    return r
+
+
+def test_fb() -> int:
+    """Test fără nimic public: verifică tokenul și creează o postare NEPUBLICATĂ, apoi o șterge."""
+    if not (FB_PAGE_ID and FB_PAGE_TOKEN):
+        print("Lipsesc secretele FB_PAGE_ID / FB_PAGE_TOKEN.")
+        return 1
+    me = fb_get("me", "id,name")
+    print(f"Tokenul aparține: {me.get('name')} ({me.get('id')})")
+    if str(me.get("id")) != FB_PAGE_ID:
+        print("ATENȚIE: tokenul nu e al paginii din FB_PAGE_ID (poate e token de utilizator).")
+        return 1
+    pid = fb(f"{FB_PAGE_ID}/feed", {"message": "Test automat partener.eu (nepublicat)", "published": "false"}).get("id")
+    print(f"Postare nepublicată creată: {pid}")
+    code, r = http("DELETE", f"https://graph.facebook.com/{FB_API}/{pid}?" +
+                   urllib.parse.urlencode({"access_token": FB_PAGE_TOKEN}))
+    print(f"Ștearsă: {code == 200 and r.get('success')}")
+    print("TEST OK: tokenul poate publica pe pagină.")
+    return 0
+
+
 # ------------------------------------------------------------------ rulare
 def main() -> int:
+    if os.environ.get("FB_TEST") == "1":
+        return test_fb()
     today = d(os.environ.get("TODAY")) or dt.date.today()
     st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     publish = FLAG.exists() and bool(FB_PAGE_ID and FB_PAGE_TOKEN)

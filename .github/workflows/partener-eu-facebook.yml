@@ -14,6 +14,10 @@ on:
         description: "Generează și reelul azi"
         type: boolean
         default: false
+      test:
+        description: "Doar testează tokenul (postare nepublicată, apoi ștearsă)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -34,6 +38,7 @@ jobs:
           python-version: "3.12"
       - name: Zi cu reel?
         id: zi
+        if: ${{ !inputs.test }}
         run: |
           if [ "${{ inputs.reel }}" = "true" ] || [ "$(date -u +%u)" = "1" ]; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
       - name: Unelte pentru reel (Chromium + ffmpeg)
@@ -49,6 +54,7 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           REEL: ${{ steps.zi.outputs.reel }}
+          FB_TEST: ${{ inputs.test && '1' || '' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python alerte-mipe/social_fb.py
       - name: Reel și texte (artefact, 14 zile)
