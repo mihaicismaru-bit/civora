@@ -409,4 +409,12 @@ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{{f=b.dataset.f;go()
                             + "\n".join(f"<url><loc>{BASE}/{u}</loc><lastmod>{today.isoformat()}</lastmod></url>" for u in urls)
                             + "\n</urlset>\n")
     files["robots.txt"] = f"User-agent: *\nAllow: /\n\nSitemap: {BASE}/sitemap.xml\n"
+    # date deschise (apeluri active și programate), folosite de postările automate pe Facebook
+    keep = ("nr_apel", "program", "denumire_apel", "stare_apel", "start_date", "end_date",
+            "buget_total_euro", "beneficiari_eligibili", "zona_geografica")
+    files["data/apeluri.json"] = json.dumps(
+        {"generatedAt": today.isoformat(), "source": MFE_CAL, "count": len(live),
+         "calls": [{**{k: r.get(k) for k in keep}, "url": f"{BASE}/{call_path(r)}",
+                    "prioritar": bool(prioritate and prioritate.search(r.get("denumire_apel") or ""))} for r in live]},
+        ensure_ascii=False, indent=0)
     return files
