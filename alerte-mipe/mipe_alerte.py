@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Alerte MIPE: colector zilnic, mic, pentru calendarul de apeluri MFE.
+
+Citește https://mfe.gov.ro/calendar-apeluri-de-proiecte/ (o singură cerere,
+~1,5 MB), extrage lista de apeluri pe care pagina o are deja ca JSON
+(`var RAW = [...]`), o compară cu rularea anterioară și trimite o alertă
+doar când apare ceva nou sau se schimbă ceva important.
+
+Rulează din România (mfe.gov.ro blochează IP-urile de cloud, inclusiv GitHub),
+de exemplu pe NAS, o dată pe zi, într-un container cu limită de memorie.
+Doar biblioteca standard Python 3.9+, fără browser.
+
+Variabile de mediu:
+  GH_TOKEN        token GitHub fine-grained (Contents + Issues: read/write,
+                  doar pe repo-ul de mai jos). Fără el: doar scrie local.
+  GH_REPO         implicit mihaicismaru-bit/civora
+  PROGRAME        regex pe numele programului (implicit PEO + PIDS)
+  STATE_DIR       unde ține starea locală (implicit folderul scriptului/state)
+  NTFY_TOPIC      opțional: trimite și o notificare push prin ntfy.sh
+  DRY_RUN=1       nu publică nimic, doar afișează alerta
+  SOURCE_FILE     opțional: citește HTML-ul dintr-un fișier (pentru teste)
+"""
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import json
+import os
+import re
+import sys
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+URL = "https://mfe.gov.ro/calendar-apeluri-de-proiecte/"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+GH_REPO = os.environ.get("GH_REPO", "mihaicismaru-bit/civora")
+GH_TOKEN = os.environ.get("GH_TOKEN", "").strip()
+PROGRAME = re.compile(os.environ.get(
+    "PROGRAME", r"Educa(ț|t)ie (ș|s)i Ocupare|Incluziune (ș|s)i Demnitate"), re.I)
+STATE_DIR = Path(os.environ.get("STATE_DIR", Path(__file__).resolve().parent / "state"))
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
+DRY_RUN = os.environ.get("DRY_RUN") == "1"
+SNAPSHOT_PATH = "alerte-mipe/data/apeluri.json"   # în repo
+SOON_DAYS = 7
+FIELDS = ("nr_apel", "program", "denumire_apel", "stare_apel", "start_date", "end_date",
+          "data_start_raw", "data_end_raw", "buget_total_euro", "buget_ue_euro",
+          "tip_apel", "zona_geografica", "obiectiv_specific", "sursa_fond",
+          "beneficiari_eligibili")
+WATCHED = {"stare_apel": "stare", "start_date": "deschidere", "end_date": "închidere",
+           "buget_total_euro": "buget total", "denumire_apel": "denumire"}
+SHORT = {"Program Educație și Ocupare": "PEO",
+         "Program Incluziune și Demnitate Socială": "PIDS"}
+GUIDE_TYPES = {"PEO": "ghiduri_peos", "PIDS": "ghiduri_pids"}
+
+
+# ---------------------------------------------------------------- colectare
+def http(url: str, *, data: bytes | None = None, headers: dict | None = None,
+         method: str | None = None, timeout: int = 60) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, data=data, method=method,
+                                 headers={"User-Agent": UA, **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def extract_raw(html: str) -> list[dict]:
+    """Găsește `var RAW = [...]` și îl parsează ca JSON."""
+    i = html.find("var RAW = ")
+    if i < 0:
+        raise ValueError("pagina nu mai conține `var RAW` (structura s-a schimbat sau e o pagină de verificare)")
+    rows, _ = json.JSONDecoder().raw_decode(html, i + len("var RAW = "))
+    if not isinstance(rows, list) or len(rows) < 100:
+        raise ValueError(f"listă de apeluri suspect de mică: {len(rows) if isinstance(rows, list) else type(rows)}")
+    return rows
+
+
+def fetch_calls() -> list[dict]:
+    if os.environ.get("SOURCE_FILE"):
+        return extract_raw(Path(os.environ["SOURCE_FILE"]).read_text(encoding="utf-8"))
+    code, body = http(URL, headers={"Accept": "text/html", "Accept-Language": "ro-RO,ro;q=0.9"}, timeout=90)
+    if code != 200:
+        raise RuntimeError(f"mfe.gov.ro a răspuns {code}")
+    return extract_raw(body.decode("utf-8", "replace"))
+
+
+def key(r: dict) -> str:
+    return f"{r.get('program', '')}|{r.get('nr_apel', '')}"
+
+
+def slim(r: dict) -> dict:
+    return {f: r.get(f) for f in FIELDS}
+
+
+# ---------------------------------------------------------------- comparare
+def diff(prev: dict[str, dict], cur: dict[str, dict], notified: dict, today: dt.date):
+    new, changed, opening, closing = [], [], [], []
+    for k, r in cur.items():
+        old = prev.get(k)
+        if old is None:
+            new.append(r)
+            continue
+        ch = [(lbl, old.get(f), r.get(f)) for f, lbl in WATCHED.items() if (old.get(f) or None) != (r.get(f) or None)]
+        if ch:
+            changed.append((r, ch))
+    for k, r in cur.items():
+        start, end = _date(r.get("start_date")), _date(r.get("end_date"))
+        if start and today <= start <= today + dt.timedelta(days=SOON_DAYS) and notified.get(k + "|open") != r.get("start_date"):
+            opening.append(r)
+            notified[k + "|open"] = r.get("start_date")
+        if end and start and start <= today <= end <= today + dt.timedelta(days=SOON_DAYS) and notified.get(k + "|close") != r.get("end_date"):
+            closing.append(r)
+            notified[k + "|close"] = r.get("end_date")
+    return new, changed, opening, closing
+
+
+def _date(s):
+    try:
+        return dt.date.fromisoformat(str(s)[:10])
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- ghiduri
+def _norm(s: str) -> str:
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9 ]+", " ", s)
+
+
+def guide_link(r: dict) -> str | None:
+    """Caută ghidul în API-ul WordPress al MFE (o cerere, doar pentru apelurile din alertă)."""
+    if os.environ.get("SOURCE_FILE"):
+        return None
+    short = SHORT.get(r.get("program", ""))
+    words = [w for w in _norm(r.get("denumire_apel", "")).split() if len(w) > 3][:6]
+    if not words:
+        return None
+    base = "https://mfe.gov.ro/wp-json/wp/v2/"
+    path = f"{GUIDE_TYPES[short]}?per_page=1&_fields=link&search=" if short in GUIDE_TYPES else "search?per_page=1&search="
+    try:
+        code, body = http(base + path + urllib.parse.quote(" ".join(words)), headers={"Accept": "application/json"}, timeout=20)
+        items = json.loads(body) if code == 200 else []
+        if items:
+            return items[0].get("link") or items[0].get("url")
+    except Exception:
+        pass
+    return None
+
+
+# ---------------------------------------------------------------- alertă
+def fmt_money(v) -> str:
+    try:
+        return f"{float(v):,.0f} €".replace(",", ".")
+    except (TypeError, ValueError):
+        return "—"
+
+
+def line(r: dict, extra: str = "") -> str:
+    prog = SHORT.get(r.get("program", ""), r.get("program", ""))
+    g = guide_link(r)
+    link = f" · [ghid]({g})" if g else ""
+    return (f"- **{prog} #{r.get('nr_apel')}** {r.get('denumire_apel', '').strip()}  \n"
+            f"  {r.get('start_date')} → {r.get('end_date')} · {r.get('stare_apel')} · "
+            f"{fmt_money(r.get('buget_total_euro'))} · {r.get('tip_apel') or ''}{extra}{link}")
+
+
+def build_alert(new, changed, opening, closing) -> str:
+    out = []
+    if new:
+        out += [f"### Apeluri noi în calendar ({len(new)})", *[line(r) for r in new], ""]
+    if changed:
+        out.append(f"### Apeluri modificate ({len(changed)})")
+        for r, ch in changed:
+            what = "; ".join(f"{lbl}: {a or '—'} → {b or '—'}" for lbl, a, b in ch)
+            out.append(line(r, f"  \n  _{what}_"))
+        out.append("")
+    if opening:
+        out += [f"### Se deschid în următoarele {SOON_DAYS} zile ({len(opening)})", *[line(r) for r in opening], ""]
+    if closing:
+        out += [f"### Se închid în următoarele {SOON_DAYS} zile ({len(closing)})", *[line(r) for r in closing], ""]
+    return "\n".join(out).strip()
+
+
+def build_baseline(cur: dict[str, dict], today: dt.date) -> str:
+    rows = sorted(cur.values(), key=lambda r: (r.get("start_date") or ""))
+    open_ = [r for r in rows if (_date(r.get("start_date")) or today) <= today <= (_date(r.get("end_date")) or dt.date.min)]
+    soon = [r for r in rows if (_date(r.get("start_date")) or dt.date.min) > today]
+    out = ["Prima rulare: de acum primești alerte doar pentru schimbări.", "",
+           f"### Deschise acum ({len(open_)})", *[line(r) for r in open_], "",
+           f"### Programate să se deschidă ({len(soon)})", *[line(r) for r in soon]]
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- GitHub
+def gh(method: str, path: str, payload: dict | None = None):
+    code, body = http(f"https://api.github.com/repos/{GH_REPO}/{path}", method=method,
+                      data=json.dumps(payload).encode() if payload is not None else None,
+                      headers={"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json",
+                               "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"})
+    if code >= 300 and code != 404:
+        raise RuntimeError(f"GitHub {method} {path}: {code} {body[:300]!r}")
+    return code, (json.loads(body) if body else {})
+
+
+def publish_snapshot(cur: dict[str, dict], observed_at: str):
+    content = json.dumps({"source": URL, "observedAt": observed_at, "count": len(cur),
+                          "calls": sorted(cur.values(), key=key)}, ensure_ascii=False, indent=1)
+    code, meta = gh("GET", f"contents/{SNAPSHOT_PATH}?ref=main")
+    payload = {"message": f"Alerte MIPE: calendar {observed_at[:10]} ({len(cur)} apeluri)",
+               "content": base64.b64encode(content.encode()).decode(), "branch": "main"}
+    if code == 200:
+        payload["sha"] = meta["sha"]
+    gh("PUT", f"contents/{SNAPSHOT_PATH}", payload)
+
+
+def send(title: str, body: str, labels=("alerta-mipe",)):
+    print(f"\n=== {title} ===\n{body}\n")
+    if DRY_RUN:
+        return
+    if GH_TOKEN:
+        gh("POST", "issues", {"title": title, "body": body + f"\n\n---\nSursa: {URL}", "labels": list(labels)})
+    if NTFY_TOPIC:
+        http(f"https://ntfy.sh/{NTFY_TOPIC}", data=title.encode(), method="POST",
+             headers={"Title": "Alerte MIPE", "Click": f"https://github.com/{GH_REPO}/issues?q=label%3Aalerta-mipe"})
+
+
+# ---------------------------------------------------------------- main
+def main() -> int:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state_file = STATE_DIR / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    today = dt.date.fromisoformat(os.environ["TODAY"]) if os.environ.get("TODAY") else dt.date.today()
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+    try:
+        rows = fetch_calls()
+    except Exception as e:  # alarmă de eroare, cel mult o dată la 3 zile
+        print(f"EROARE colectare: {e}", file=sys.stderr)
+        last = _date(state.get("lastErrorAlert"))
+        if not last or (today - last).days >= 3:
+            send("Alerte MIPE: colectorul nu poate citi calendarul",
+                 f"Eroare: `{e}`\n\nUltima citire reușită: {state.get('lastSuccess', 'niciodată')}.",
+                 labels=("alerta-mipe", "eroare"))
+            state["lastErrorAlert"] = today.isoformat()
+            state_file.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+        return 1
+
+    cur = {key(r): slim(r) for r in rows if PROGRAME.search(r.get("program") or "")}
+    prev = state.get("calls")
+    notified = state.get("notified", {})
+
+    if prev is None:
+        diff({}, cur, notified, today)  # marchează „se deschide/închide curând” ca deja anunțate
+        send(f"Alerte MIPE: {len(cur)} apeluri urmărite (prima rulare)", build_baseline(cur, today))
+    else:
+        new, changed, opening, closing = diff(prev, cur, notified, today)
+        body = build_alert(new, changed, opening, closing)
+        if body:
+            n = len(new) + len(changed) + len(opening) + len(closing)
+            send(f"Alerte MIPE {today:%d.%m.%Y}: {len(new)} noi, {len(changed)} modificate, "
+                 f"{len(opening)} se deschid, {len(closing)} se închid", body)
+            print(f"{n} elemente în alertă")
+        else:
+            print("Nicio schimbare.")
+
+    if GH_TOKEN and not DRY_RUN:
+        publish_snapshot(cur, now)
+    state.update({"calls": cur, "notified": notified, "lastSuccess": now, "lastErrorAlert": None})
+    state_file.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    print(f"OK: {len(rows)} apeluri în calendar, {len(cur)} urmărite.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

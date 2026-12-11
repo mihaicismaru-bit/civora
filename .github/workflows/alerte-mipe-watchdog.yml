@@ -1,0 +1,40 @@
+name: Alerte MIPE · verificare prospețime
+
+# Colectorul rulează pe NAS (MFE blochează GitHub). Aici verificăm doar
+# că instantaneul din repo a fost actualizat în ultimele 48 de ore.
+on:
+  schedule:
+    - cron: '30 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: alerte-mipe/data
+      - name: Verifică vârsta instantaneului
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=alerte-mipe/data/apeluri.json
+          if [[ ! -f "$f" ]]; then echo "Încă nu există instantaneu."; exit 0; fi
+          observed=$(python3 -c "import json;print(json.load(open('$f'))['observedAt'])")
+          age=$(( ( $(date -u +%s) - $(date -u -d "$observed" +%s) ) / 3600 ))
+          echo "Ultima colectare: $observed (acum $age ore)"
+          if (( age > 48 )); then
+            open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label alerta-mipe-oprit --state open --json number --jq length)
+            if [[ "$open" == "0" ]]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --label alerta-mipe-oprit \
+                --title "Alerte MIPE: nicio colectare de $age ore" \
+                --body "Ultima colectare reușită: $observed. Verifică dacă NAS-ul e pornit și sarcina programată rulează."
+            fi
+          fi
