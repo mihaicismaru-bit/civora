@@ -1,31 +1,8 @@
 name: PARTENER.EU Editorial Daily Products
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '35 6 * * *'
-  workflow_run:
-    workflows:
-      - 'PARTENER.EU Decision Products'
-    types: [completed]
-    branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - 'partener-eu/ingest/build_daily_brief.py'
-      - 'partener-eu/ingest/build_people_policy.py'
-      - 'partener-eu/ingest/people_policy_official_ingest.py'
-      - 'partener-eu/ingest/refine_people_policy.py'
-      - 'partener-eu/ingest/state/people_policy_registry.json'
-      - 'partener-eu/ingest/state/people_policy_source_registry.json'
-      - 'partener-eu/ingest/state/people_policy_seed.json'
-      - 'partener-eu/ops/test_editorial_automation.py'
-      - 'partener-eu/ops/test_people_policy_source_intelligence.py'
-      - 'partener-eu/web/daily-brief.js'
-      - 'partener-eu/web/people-policy-v1.js'
-      - 'partener-eu/web/daily-brief.css'
-      - 'partener-eu/web/people-policy-v1.css'
-      - '.github/workflows/partener-eu-editorial-daily.yml'
 
 permissions:
   contents: write

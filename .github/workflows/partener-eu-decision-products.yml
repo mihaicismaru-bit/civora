@@ -1,50 +1,8 @@
 name: PARTENER.EU Decision Products
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '20 6,16 * * *'
-  push:
-    branches: [main]
-    paths:
-      - 'partener-eu/ingest/build_decision_products.py'
-      - 'partener-eu/ingest/build_mipe_canonical_calls.py'
-      - 'partener-eu/ingest/refine_mipe_canonical_calls.py'
-      - 'partener-eu/ingest/enrich_mipe_canonical_facts.py'
-      - 'partener-eu/ingest/merge_mipe_canonical_dossiers.py'
-      - 'partener-eu/ingest/refine_afir_public_dossiers.py'
-      - 'partener-eu/ingest/apply_afir_current_authoritative_dossiers.py'
-      - 'partener-eu/ingest/apply_step_lll_authoritative_dossier.py'
-      - 'partener-eu/ingest/score_dossier_depth.py'
-      - 'partener-eu/ingest/sync_decision_products_projection.py'
-      - 'partener-eu/ingest/build_mipe_enrichment_seeds.py'
-      - 'partener-eu/ingest/build_call_lifecycle.py'
-      - 'partener-eu/ingest/polish_decision_products.py'
-      - 'partener-eu/ingest/finalize_decision_products.py'
-      - 'partener-eu/ingest/localize_decision_products.py'
-      - 'partener-eu/ingest/state/mipe_ro_corpus.json'
-      - 'partener-eu/ops/test_decision_products.py'
-      - 'partener-eu/ops/test_mipe_canonical_pipeline.py'
-      - 'partener-eu/ops/test_dossier_autonomy.py'
-      - 'partener-eu/ops/test_call_lifecycle.py'
-      - 'partener-eu/ops/test_public_language.py'
-      - 'partener-eu/ops/test_step_lll_dossier.py'
-      - 'partener-eu/ops/test_afir_current_dossiers.py'
-      - 'partener-eu/web/p11-public-data.js'
-      - 'partener-eu/web/decision-intelligence-v2.js'
-      - 'partener-eu/web/decision-intelligence-v2.css'
-      - 'partener-eu/web/call-lifecycle-ui.js'
-      - 'partener-eu/web/call-lifecycle-ui.css'
-      - '.github/workflows/partener-eu-decision-products.yml'
-  workflow_run:
-    workflows:
-      - 'PARTENER.EU MIPE Ingestion'
-      - 'PARTENER.EU MIPE Romania Collector'
-      - 'PARTENER.EU MIPE Romania NAS Crawl v3'
-      - 'PARTENER.EU AFIR Ingestion'
-      - 'PARTENER.EU PEO Calendar'
-    types: [completed]
-    branches: [main]
 
 permissions:
   contents: write

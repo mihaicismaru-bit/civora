@@ -1,53 +1,8 @@
 name: PARTENER.EU AFIR Ingestion
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '55 5,15 * * *'
-  push:
-    branches: [main]
-    paths:
-      - 'partener-eu/ingest/afir_ingest.py'
-      - 'partener-eu/ingest/build_afir_live_funds.py'
-      - 'partener-eu/ingest/build_afir_material_resolution_queue.py'
-      - 'partener-eu/ingest/build_decision_products.py'
-      - 'partener-eu/ingest/polish_decision_products.py'
-      - 'partener-eu/ingest/finalize_decision_products.py'
-      - 'partener-eu/ingest/localize_decision_products.py'
-      - 'partener-eu/ingest/apply_afir_current_authoritative_dossiers.py'
-      - 'partener-eu/ingest/sync_decision_products_projection.py'
-      - 'partener-eu/ingest/apply_step_lll_authoritative_dossier.py'
-      - 'partener-eu/ops/fix_afir_decision_extraction.py'
-      - 'partener-eu/ops/test_afir_live_funds.py'
-      - 'partener-eu/ops/test_afir_material_resolution_queue.py'
-      - 'partener-eu/ops/test_decision_products.py'
-      - 'partener-eu/ops/test_public_language.py'
-      - 'partener-eu/ops/test_afir_current_dossiers.py'
-      - 'partener-eu/ops/test_step_lll_dossier.py'
-      - 'partener-eu/ops/recover_decision_products_lkg.py'
-      - 'partener-eu/ops/validate_decision_products_lkg.py'
-      - '.github/workflows/partener-eu-afir-ingest.yml'
-  pull_request:
-    paths:
-      - 'partener-eu/ingest/afir_ingest.py'
-      - 'partener-eu/ingest/build_afir_live_funds.py'
-      - 'partener-eu/ingest/build_afir_material_resolution_queue.py'
-      - 'partener-eu/ingest/build_decision_products.py'
-      - 'partener-eu/ingest/polish_decision_products.py'
-      - 'partener-eu/ingest/finalize_decision_products.py'
-      - 'partener-eu/ingest/localize_decision_products.py'
-      - 'partener-eu/ingest/apply_afir_current_authoritative_dossiers.py'
-      - 'partener-eu/ingest/sync_decision_products_projection.py'
-      - 'partener-eu/ingest/apply_step_lll_authoritative_dossier.py'
-      - 'partener-eu/ops/test_afir_live_funds.py'
-      - 'partener-eu/ops/test_afir_material_resolution_queue.py'
-      - 'partener-eu/ops/test_decision_products.py'
-      - 'partener-eu/ops/test_public_language.py'
-      - 'partener-eu/ops/test_afir_current_dossiers.py'
-      - 'partener-eu/ops/test_step_lll_dossier.py'
-      - 'partener-eu/ops/recover_decision_products_lkg.py'
-      - 'partener-eu/ops/validate_decision_products_lkg.py'
-      - '.github/workflows/partener-eu-afir-ingest.yml'
 
 permissions:
   contents: write

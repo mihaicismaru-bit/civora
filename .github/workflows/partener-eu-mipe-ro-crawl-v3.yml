@@ -1,8 +1,7 @@
 name: PARTENER.EU MIPE Romania NAS Crawl v3
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
-  schedule:
-    - cron: '15 * * * *'
   workflow_dispatch:
     inputs:
       max_pages:
@@ -20,16 +19,7 @@ on:
         required: true
         default: true
         type: boolean
-  push:
-    branches: [main]
-    paths:
-      - 'partener-eu/ingest/state/mipe_ro_v3_trigger.txt'
-      - 'partener-eu/ingest/mipe_windows_crawl_v3.py'
-      - 'partener-eu/ingest/mipe_windows_crawl_v3_entry.py'
-      - '.github/workflows/partener-eu-mipe-ro-crawl-v3.yml'
 
-# SURFACEMC boundary: Romanian runner acquires official MIPE bytes only.
-# PARTENER.EU MIPE Engine v3 owns projection, canonicalization and publication.
 permissions:
   contents: read
 
