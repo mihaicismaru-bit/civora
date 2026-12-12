@@ -1,32 +1,8 @@
 name: PARTENER.EU Production Validation
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'partener-eu/**'
-      - '.github/workflows/partener-eu-validation.yml'
-      - '.github/workflows/partener-eu-mipe-engine-v3.yml'
-      - '!partener-eu/validation/**'
-      - '!partener-eu/deployment/**'
-      - '!partener-eu/P10_ACCEPTANCE.json'
   workflow_dispatch:
-  schedule:
-    - cron: '45 * * * *'
-      timezone: 'Europe/Bucharest'
-  # GITHUB_TOKEN commits made by autonomous ingestion workflows do not emit a
-  # downstream push workflow. Workflows that already feed PARTENER.EU Pages
-  # are validated through the Pages completion only, avoiding a pre-deploy and
-  # post-deploy duplicate ledger for the same source run.
-  workflow_run:
-    workflows:
-      - 'PARTENER.EU AFIR Ingestion'
-      - 'PARTENER.EU Decision Products'
-      - 'PARTENER.EU Verified Source Registry'
-      - 'PARTENER.EU MFF 2028-2034 Monitor'
-      - 'PARTENER.EU Pages'
-    types: [completed]
-    branches: [main]
 
 concurrency:
   group: partener-eu-production-validation

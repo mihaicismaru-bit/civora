@@ -1,21 +1,8 @@
 name: PARTENER.EU EEA Civil Society Live Evidence
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
-  pull_request:
-    paths:
-      - 'partener-eu/ingest/eea_civil_society_calls.py'
-      - 'partener-eu/ingest/eea_civil_society_fetch.py'
-      - 'partener-eu/ingest/eea_civil_society_reconcile.py'
-      - 'partener-eu/p11/candidate_staging.py'
-      - 'partener-eu/p11/eea_civil_society_stage.py'
-      - 'partener-eu/p11/test_eea_civil_society_stage.py'
-      - 'partener-eu/ops/test_eea_civil_society_calls.py'
-      - 'partener-eu/ops/test_eea_civil_society_fetch.py'
-      - 'partener-eu/ops/test_eea_civil_society_reconcile.py'
-      - '.github/workflows/partener-eu-eea-csf-live.yml'
   workflow_dispatch:
-  schedule:
-    - cron: '14 4,14 * * *'
 
 permissions:
   contents: read

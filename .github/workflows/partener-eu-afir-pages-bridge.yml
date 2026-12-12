@@ -1,20 +1,9 @@
 name: PARTENER.EU AFIR Coverage Pages Bridge
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/partener-eu-afir-pages-bridge.yml'
-      - 'partener-eu/ops/test_pages_trigger_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/partener-eu-afir-pages-bridge.yml'
-      - 'partener-eu/ops/test_pages_trigger_contract.py'
-  workflow_run:
-    workflows:
-      - 'PARTENER.EU AFIR September Coverage'
-    types: [completed]
   workflow_dispatch:
+
 
 permissions:
   actions: write

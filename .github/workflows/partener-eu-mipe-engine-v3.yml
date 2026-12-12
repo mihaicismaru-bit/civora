@@ -1,11 +1,7 @@
 name: PARTENER.EU MIPE Engine v3
 
+# Oprit automat la 12.12.2026 (trimitea doar e-mailuri de eroare). Rulează manual din Actions dacă e nevoie.
 on:
-  workflow_run:
-    workflows:
-      - 'PARTENER.EU MIPE Romania NAS Crawl v3'
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -17,6 +13,7 @@ on:
         required: true
         default: false
         type: boolean
+
 
 permissions:
   actions: read
