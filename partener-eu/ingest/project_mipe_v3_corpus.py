@@ -8,7 +8,9 @@ product code. Replay of the same observedAt is idempotent.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +26,19 @@ def load_json(path: Path, fallback: dict[str, Any]) -> dict[str, Any]:
         return value if isinstance(value, dict) else fallback
     except Exception:
         return fallback
+
+
+def parse_time(value: Any) -> dt.datetime | None:
+    """Parse an explicit timezone-aware observation without inventing UTC."""
+    if not isinstance(value, str) or "T" not in value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(dt.timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def validate_corpus(corpus: dict[str, Any]) -> None:
@@ -42,13 +57,17 @@ def validate_corpus(corpus: dict[str, Any]) -> None:
             raise ValueError(f"unverified MIPE page rejected: {url}")
         if not page.get("textPreview"):
             raise ValueError(f"MIPE page without textPreview rejected: {url}")
+        digest = page.get("contentHash")
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError(f"invalid MIPE page hash: {url}")
     for doc in corpus.get("documents") or []:
-        if not doc.get("sha256"):
+        digest = doc.get("sha256")
+        if digest is None or digest == "":
             continue
         url = str(doc.get("url") or "")
         if not url.startswith("https://mfe.gov.ro/"):
             raise ValueError(f"non-official MIPE document rejected: {url}")
-        if len(str(doc.get("sha256"))) != 64:
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
             raise ValueError(f"invalid MIPE document hash: {url}")
 
 
@@ -78,22 +97,66 @@ def item_from_page(page: dict[str, Any], observed_at: str) -> dict[str, Any]:
 def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     validate_corpus(corpus)
     run = dict(corpus.get("lastRun") or {})
-    observed_at = str(run.get("observedAt") or corpus.get("generatedAt") or "")
-    if not observed_at:
-        raise ValueError("MIPE v3 corpus has no observedAt")
+    observed_at = run.get("observedAt")
+    observed = parse_time(observed_at)
+    if observed is None:
+        raise ValueError("MIPE v3 run requires timezone-aware observedAt")
+    # A replay of an older v3 handoff cannot replace newer v3 run health,
+    # even when its URLs are disjoint or the older run found no new pages.
+    # A newer hosted attempt is a different route and is not this watermark.
+    previous_run = previous_state.get("lastRun") or {}
+    if previous_run.get("collectorVersion") == "3.0":
+        previous_observed = parse_time(previous_run.get("observedAt"))
+        if previous_observed is None or observed < previous_observed:
+            raise ValueError("MIPE v3 handoff would regress or cannot establish run chronology")
+    for page in corpus.get("pages") or []:
+        page_observed = parse_time(page.get("observedAt"))
+        if page_observed is None or page_observed > observed:
+            raise ValueError("MIPE page requires valid observedAt no later than its run")
 
     # The crawler counts raw accepted page observations before it canonicalizes
     # the corpus by URL. The legacy state kept that raw counter while its items
     # dictionary was URL-deduplicated. Preserve both semantics exactly.
     fresh_pages = [
         page for page in (corpus.get("pages") or [])
-        if str(page.get("observedAt") or "") == observed_at
+        if parse_time(page.get("observedAt")) == observed
     ]
-    reported_accepted = int(run.get("acceptedPages") or len(fresh_pages))
-    if reported_accepted < len(fresh_pages):
+    source_available = run.get("sourceAvailable")
+    if type(source_available) is not bool:
+        raise ValueError("MIPE sourceAvailable must be a boolean")
+    roots = run.get("roots")
+    if not isinstance(roots, list) or any(
+        not isinstance(root, dict) or type(root.get("ok")) is not bool
+        for root in roots
+    ):
+        raise ValueError("MIPE root evidence must contain explicit boolean ok values")
+    for root in roots:
+        if root["ok"] is not True:
+            continue
+        target = root.get("root") or root.get("target")
+        final = root.get("finalUrl")
+        status = root.get("status")
+        if (
+            not isinstance(target, str) or not target.startswith("https://mfe.gov.ro/")
+            or not isinstance(final, str) or not final.startswith("https://mfe.gov.ro/")
+            or type(status) is not int or not 200 <= status < 300
+        ):
+            raise ValueError("MIPE successful root requires official target, final URL and HTTP 2xx")
+    direct_success_count = sum(1 for root in roots if root["ok"] is True)
+    if source_available != (direct_success_count > 0):
+        raise ValueError("MIPE sourceAvailable contradicts root evidence")
+    reported_accepted = run.get("acceptedPages")
+    if type(reported_accepted) is not int or reported_accepted < 0:
+        raise ValueError("MIPE acceptedPages must be a nonnegative integer")
+    fresh_urls = {page["url"] for page in fresh_pages}
+    if reported_accepted < len(fresh_urls):
         raise ValueError(
-            f"MIPE acceptedPages lower than unique fresh pages: {reported_accepted} < {len(fresh_pages)}"
+            f"MIPE acceptedPages lower than unique fresh pages: {reported_accepted} < {len(fresh_urls)}"
         )
+    if reported_accepted and not fresh_urls:
+        raise ValueError("MIPE acceptedPages positive without current page evidence")
+    if not source_available and (reported_accepted or fresh_urls):
+        raise ValueError("MIPE unavailable source cannot admit current page evidence")
 
     prior_items = {
         item.get("url"): item
@@ -101,11 +164,23 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         if item.get("url")
     }
     for page in fresh_pages:
-        prior_items[page["url"]] = item_from_page(page, observed_at)
-    items = list(prior_items.values())[:300]
+        url = page["url"]
+        existing = prior_items.get(url)
+        previous_observed = parse_time(existing.get("observedAt")) if existing else None
+        if previous_observed is not None and observed < previous_observed:
+            raise ValueError(f"MIPE current observation would regress evidence: {url}")
+        if previous_observed is not None and observed == previous_observed:
+            previous_hash = existing.get("contentHash")
+            if not previous_hash or previous_hash != page.get("contentHash"):
+                raise ValueError(f"MIPE conflicting same-time evidence: {url}")
+            # Identical observation: retain the original record and provenance.
+            continue
+        prior_items[url] = item_from_page(page, page["observedAt"])
+    # Evidence retention is not a presentation limit. Never silently evict LKG
+    # or newly acquired identities from this legacy-compatible state/feed.
+    items = list(prior_items.values())
 
-    source_available = bool(run.get("sourceAvailable"))
-    if source_available and reported_accepted:
+    if source_available and fresh_urls:
         status = "OK"
     elif source_available:
         status = "OK_NO_NEW_RELEVANT_ITEMS"
@@ -122,12 +197,14 @@ def build_projection(corpus: dict[str, Any], previous_state: dict[str, Any]) -> 
         "sourceAvailable": source_available,
         "candidateCount": int(run.get("pagesVisited") or 0),
         "parsedRelevantCount": reported_accepted,
+        "currentVerifiedCount": len(fresh_urls),
+        "publishedItemCount": len(items),
         "documentCount": int(run.get("documentsObserved") or 0),
         "transport": run.get("transport") or "playwright-edge-direct-romania-v3",
         "runtimeSeconds": run.get("runtimeSeconds"),
         "deadlineReached": bool(run.get("deadlineReached")),
         "status": status,
-        "directSuccessCount": sum(1 for root in (run.get("roots") or []) if root.get("ok")),
+        "directSuccessCount": direct_success_count,
         "collectorVersion": "3.0",
         "frontierVersion": int(run.get("frontierVersion") or corpus.get("frontierVersion") or 1),
         "frontierPersisted": int(run.get("frontierPersisted") or len(corpus.get("frontier") or [])),
@@ -180,7 +257,7 @@ def main() -> int:
         "status": state["status"],
         "observedAt": state["lastRun"]["observedAt"],
         "acceptedPages": state["lastRun"]["parsedRelevantCount"],
-        "freshUniquePages": sum(1 for item in (corpus.get("pages") or []) if str(item.get("observedAt") or "") == state["lastRun"]["observedAt"]),
+        "freshUniquePages": state["lastRun"]["currentVerifiedCount"],
         "items": len(state.get("items") or []),
         "corpusPages": meta["corpusPages"],
         "corpusDocuments": meta["corpusDocuments"],
