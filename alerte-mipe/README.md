@@ -68,7 +68,7 @@ nu trebuie modificată. Previzualizare locală: `SITE_OUT=/tmp/site DRY_RUN=1 py
 ## Facebook „Partener European” (automat)
 
 - `site_nou.py` publică zilnic și `partener-eu/web/data/apeluri.json` (apelurile deschise și programate).
-- `.github/workflows/partener-eu-facebook.yml` rulează zilnic la 08:30 și pornește `social_fb.py`:
+- `.github/workflows/partener-eu-facebook.yml` rulează dimineața după commitul de date al NAS-ului (luni–sâmbătă) și luni–vineri ~19:30, și pornește `social_fb.py`:
   - alege cel mult 2 subiecte pe zi: apeluri care se închid în 1–7 zile, apeluri validate care se deschid în 3 zile și apeluri noi;
   - scrie textele din șabloane fixe, fără AI, cu link spre fișa apelului;
   - lunea randează un reel de ~20 s (Chromium + ffmpeg, pe GitHub, nu pe NAS).

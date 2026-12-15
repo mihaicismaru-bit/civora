@@ -6,14 +6,16 @@ name: PARTENER.EU Facebook
 # alerte-mipe/PUBLICA_FACEBOOK și secretele FB_PAGE_ID + FB_PAGE_TOKEN.
 
 on:
-  # Program optimizat pentru publicul din România (ora României, iarna; vara totul vine cu o oră mai târziu):
-  #   luni–vineri 08:30  → o știre (oamenii verifică noutățile la începutul zilei de lucru)
-  #   luni–vineri 19:30  → o știre; marți și vineri seara și reelul (reel-urile prind seara)
-  #   sâmbătă 10:00      → o știre, dacă există ceva urgent
+  # Program (ora României, iarna):
+  #   dimineața, imediat după ce NAS-ul publică datele (~07:00, zilnic, fără duminică) → o știre
+  #   luni–vineri ~19:30 → o știre; marți și vineri seara și reelul
+  # Cron-urile GitHub la fix/„:30” se pierd des la aglomerare (11–12.12.2026 nu a pornit niciunul),
+  # de aceea dimineața pornește din commitul NAS-ului, iar seara folosește un minut neaglomerat.
+  push:
+    branches: [main]
+    paths: ["partener-eu/web/data/apeluri.json"]
   schedule:
-    - cron: "30 6 * * 1-5"
-    - cron: "30 17 * * 1-5"
-    - cron: "0 8 * * 6"
+    - cron: "23 17 * * 1-5"
   workflow_dispatch:
     inputs:
       reel:
@@ -34,7 +36,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  zi:
+    # duminica nu postăm (commitul NAS-ului vine și duminica)
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.z.outputs.skip }}
+    steps:
+      - id: z
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "$(TZ=Europe/Bucharest date +%u)" = "7" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
   facebook:
+    needs: zi
+    if: needs.zi.outputs.skip != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,7 +60,7 @@ jobs:
         if: ${{ !inputs.test }}
         run: |
           # reel: la cerere sau marți/vineri la rularea de seară
-          if [ "${{ inputs.reel }}" = "true" ] || { [ "${{ github.event.schedule }}" = "30 17 * * 1-5" ] && { [ "$(date -u +%u)" = "2" ] || [ "$(date -u +%u)" = "5" ]; }; }; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ inputs.reel }}" = "true" ] || { [ "${{ github.event.schedule }}" = "23 17 * * 1-5" ] && { [ "$(date -u +%u)" = "2" ] || [ "$(date -u +%u)" = "5" ]; }; }; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
       - name: Chromium pentru carduri (imaginile postărilor)
         if: ${{ !inputs.test }}
         run: |
