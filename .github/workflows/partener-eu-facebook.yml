@@ -37,14 +37,19 @@ concurrency:
 
 jobs:
   zi:
-    # duminica nu postăm (commitul NAS-ului vine și duminica)
+    # duminica nu postăm dimineața; rulările programate întârziate nu postează noaptea
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.z.outputs.skip }}
     steps:
       - id: z
         run: |
-          if [ "${{ github.event_name }}" = "push" ] && [ "$(TZ=Europe/Bucharest date +%u)" = "7" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
+          # GitHub pornește cron-urile cu ore de întârziere (12–15.12.2026: la 01:34, 04:29, 15:26).
+          # O rulare programată care ajunge în afara ferestrei de seară (18:00–21:59, ora României) nu postează.
+          zi=$(TZ=Europe/Bucharest date +%u); ora=$(TZ=Europe/Bucharest date +%-H); skip=0
+          if [ "${{ github.event_name }}" = "push" ] && [ "$zi" = "7" ]; then skip=1; fi
+          if [ "${{ github.event_name }}" = "schedule" ] && { [ "$ora" -lt 18 ] || [ "$ora" -gt 21 ]; }; then skip=1; fi
+          echo "zi=$zi ora=$ora skip=$skip"; echo "skip=$skip" >> "$GITHUB_OUTPUT"
   facebook:
     needs: zi
     if: needs.zi.outputs.skip != '1'
