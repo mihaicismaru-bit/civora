@@ -6,16 +6,16 @@ name: PARTENER.EU Facebook
 # alerte-mipe/PUBLICA_FACEBOOK și secretele FB_PAGE_ID + FB_PAGE_TOKEN.
 
 on:
-  # Program (ora României, iarna):
-  #   dimineața, imediat după ce NAS-ul publică datele (~07:00, zilnic, fără duminică) → o știre
-  #   luni–vineri ~19:30 → o știre; marți și vineri seara și reelul
-  # Cron-urile GitHub la fix/„:30” se pierd des la aglomerare (11–12.12.2026 nu a pornit niciunul),
-  # de aceea dimineața pornește din commitul NAS-ului, iar seara folosește un minut neaglomerat.
+  # Program (ora României). Ambele rulări pornesc de pe NAS, pentru că GitHub pornea
+  # cron-urile cu ore de întârziere (12–15.12.2026: postări la 01:34 și 04:29):
+  #   dimineața: commitul de date al NAS-ului (~07:00, luni–sâmbătă; duminica se oprește) → o știre
+  #   seara: task-ul NAS „partener-eu-seara” (19:20, luni–vineri) actualizează
+  #          alerte-mipe/social/seara.txt → o știre; marți și vineri și reelul
   push:
     branches: [main]
-    paths: ["partener-eu/web/data/apeluri.json"]
-  schedule:
-    - cron: "23 17 * * 1-5"
+    paths:
+      - "partener-eu/web/data/apeluri.json"
+      - "alerte-mipe/social/seara.txt"
   workflow_dispatch:
     inputs:
       reel:
@@ -65,7 +65,7 @@ jobs:
         if: ${{ !inputs.test }}
         run: |
           # reel: la cerere sau marți/vineri la rularea de seară
-          if [ "${{ inputs.reel }}" = "true" ] || { [ "${{ github.event.schedule }}" = "23 17 * * 1-5" ] && { [ "$(date -u +%u)" = "2" ] || [ "$(date -u +%u)" = "5" ]; }; }; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ inputs.reel }}" = "true" ] || { [ "${{ github.event_name }}" = "push" ] && [ "$(TZ=Europe/Bucharest date +%-H)" -ge 15 ] && { [ "$(TZ=Europe/Bucharest date +%u)" = "2" ] || [ "$(TZ=Europe/Bucharest date +%u)" = "5" ]; }; }; then echo "reel=1" >> "$GITHUB_OUTPUT"; else echo "reel=0" >> "$GITHUB_OUTPUT"; fi
       - name: Chromium pentru carduri (imaginile postărilor)
         if: ${{ !inputs.test }}
         run: |
