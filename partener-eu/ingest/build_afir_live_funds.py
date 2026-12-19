@@ -6,9 +6,9 @@ cross-checks the fetched byte fingerprint against the AFIR corpus candidate
 before resolving anything. A mismatch is fail-closed source drift, never a
 reason to auto-promote a material fact.
 
-Transient transport failures are also fail-closed. When a previously validated
-PASS snapshot exists, it is preserved byte-for-byte and the process returns the
-workflow's accepted degraded exit code instead of replacing the LKG or crashing.
+Transport failures and rejected source/parse candidates are fail-closed. When
+a previously validated PASS snapshot exists, preserve it byte-for-byte without
+renewing its age; report the rejected attempt separately in the process log.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from afir_ingest import fetch
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CORPUS = ROOT / "state" / "afir_corpus.json"
 DEFAULT_OUTPUT = ROOT / "state" / "afir_live_funds.json"
-COUNTER_PATH = "/finantare/contor-fonduri-disponibile"
+COUNTER_URL = "https://www.afir.ro/finantare/contor-fonduri-disponibile"
 BUCHAREST = ZoneInfo("Europe/Bucharest")
 
 
@@ -38,7 +38,21 @@ class SourceTransportError(RuntimeError):
 
 
 class TableParser(HTMLParser):
-    """Capture table rows/cells while tolerating nested and void markup."""
+    """Extract only visible official-counter table cells.
+
+    A server-rendered hidden row/cell (or text within a hidden ancestor)
+    is not evidence of a current component, budget or deadline. Exclude
+    it rather than letting a seemingly valid but invisible DR row pass the
+    dynamic-counter canonical-fetch reconciliation gate.
+    """
+
+    _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+             "link", "meta", "param", "source", "track", "wbr"}
+    _INERT = {"head", "script", "style", "noscript", "template", "svg",
+              "iframe", "nav", "footer"}
+    _HIDDEN_CLASSES = {"hidden", "d-none", "d-sm-none", "d-md-none",
+                       "d-lg-none", "d-xl-none", "d-xxl-none",
+                       "invisible", "visually-hidden", "sr-only"}
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -47,8 +61,35 @@ class TableParser(HTMLParser):
         self._in_cell = False
         self._row: list[str] = []
         self._cell_parts: list[str] = []
+        self._elements: list[tuple[str, bool]] = []
+
+    def _hidden(self) -> bool:
+        return bool(self._elements and self._elements[-1][1])
 
     def handle_starttag(self, tag: str, attrs) -> None:
+        attr_map: dict[str, str] = {}
+        duplicate_visibility_attr = False
+        for key, value in attrs:
+            if key in attr_map and key in {"hidden", "style", "class", "inert", "aria-hidden"}:
+                duplicate_visibility_attr = True
+            attr_map.setdefault(key, value or "")
+        style = re.sub(r"\s+", "", attr_map.get("style", "").casefold())
+        classes = set(attr_map.get("class", "").casefold().split())
+        explicitly_hidden = (
+            duplicate_visibility_attr or tag in self._INERT
+            or "hidden" in attr_map or "inert" in attr_map
+            or attr_map.get("aria-hidden", "").casefold() == "true"
+            or bool(classes & self._HIDDEN_CLASSES)
+            or "display:none" in style or "visibility:hidden" in style
+            or "visibility:collapse" in style
+            or "content-visibility:hidden" in style
+            or bool(re.search(r"(?:^|;)opacity:0(?:\.0+)?(?=;|$)", style))
+        )
+        hidden = self._hidden() or explicitly_hidden
+        if tag not in self._VOID:
+            self._elements.append((tag, hidden))
+        if hidden:
+            return
         if tag == "tr":
             self._in_row = True
             self._row = []
@@ -57,18 +98,29 @@ class TableParser(HTMLParser):
             self._cell_parts = []
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in {"td", "th"} and self._in_cell:
-            self._row.append(clean_cell(" ".join(self._cell_parts)))
-            self._cell_parts = []
-            self._in_cell = False
-        elif tag == "tr" and self._in_row:
-            if any(self._row):
-                self.rows.append(self._row)
-            self._in_row = False
-            self._row = []
+        # Check visibility before closing the corresponding ancestor.
+        if not self._hidden():
+            if tag in {"td", "th"} and self._in_cell:
+                self._row.append(clean_cell(" ".join(self._cell_parts)))
+                self._cell_parts = []
+                self._in_cell = False
+            elif tag == "tr" and self._in_row:
+                if any(self._row):
+                    self.rows.append(self._row)
+                self._in_row = False
+                self._row = []
+        for index in range(len(self._elements) - 1, -1, -1):
+            if self._elements[index][0] == tag:
+                del self._elements[index:]
+                break
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        # Non-void <tr hidden/> does not close in HTML parsing. Remaining
+        # content must be withheld rather than mistaken for visible proof.
+        self.handle_starttag(tag, attrs)
 
     def handle_data(self, data: str) -> None:
-        if self._in_cell:
+        if self._in_cell and not self._hidden():
             value = data.strip()
             if value:
                 self._cell_parts.append(value)
@@ -87,30 +139,32 @@ def clean_cell(value: Any) -> str:
 
 
 def normalize_counter_url(url: str) -> str:
-    return (url or "").strip().rstrip("/").lower()
+    return (url or "").strip().rstrip("/")
 
 
 def find_counter_item(corpus: dict[str, Any]) -> dict[str, Any]:
-    for item in corpus.get("items") or []:
-        if not isinstance(item, dict):
-            continue
-        if normalize_counter_url(str(item.get("url") or "")).endswith(COUNTER_PATH):
-            return item
-    raise ValueError("AFIR live-funds counter was not found in the corpus")
+    matches = [
+        item for item in corpus.get("items") or []
+        if isinstance(item, dict)
+        and normalize_counter_url(str(item.get("url") or "")) == COUNTER_URL
+    ]
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one official AFIR live-funds counter in the corpus")
+    return matches[0]
 
 
 def parse_eur(value: str) -> str | None:
     cell = clean_cell(value).replace("\u00a0", " ").strip()
     if cell.upper() in {"-", "–", "—", "N/A", "N/D"}:
         return None
-    raw = cell.upper().replace("EUR", "").strip()
-    raw = re.sub(r"\s+", "", raw)
-    if not raw:
-        raise ValueError("empty EUR value")
-    if "," in raw:
-        raw = raw.replace(".", "").replace(",", ".")
-    else:
-        raw = raw.replace(".", "")
+    raw = cell.upper()
+    if raw.endswith("EUR"):
+        raw = raw[:-3].strip()
+    # Accept only nonnegative Romanian-formatted amounts, without guessing
+    # what malformed punctuation, exponent notation or embedded text meant.
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)(?:,[0-9]{1,2})?", raw):
+        raise ValueError(f"invalid EUR value: {value!r}")
+    raw = raw.replace(".", "").replace(" ", "").replace(",", ".")
     try:
         amount = Decimal(raw)
     except InvalidOperation as exc:
@@ -127,15 +181,18 @@ def parse_available_funds(value: str) -> tuple[str | None, str]:
     return amount, "REPORTED" if amount is not None else "UNKNOWN"
 
 def parse_int(value: str) -> int:
-    raw = re.sub(r"[^\d-]", "", clean_cell(value))
-    if not raw:
+    raw = clean_cell(value)
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)", raw):
         raise ValueError(f"invalid integer value: {value!r}")
-    return int(raw)
+    return int(raw.replace(".", "").replace(" ", ""))
 
 
 def parse_local_datetime(value: str) -> tuple[str, str]:
     raw = clean_cell(value)
     parsed = dt.datetime.strptime(raw, "%d.%m.%Y %H:%M:%S").replace(tzinfo=BUCHAREST)
+    # An offset-free wall clock cannot identify a unique instant in a DST gap/fold.
+    if parsed.utcoffset() != parsed.replace(fold=1).utcoffset():
+        raise ValueError(f"ambiguous or nonexistent AFIR local datetime: {raw!r}")
     return raw, parsed.isoformat()
 
 
@@ -152,9 +209,13 @@ def parse_rows(table_rows: list[list[Any]]) -> list[dict[str, Any]]:
         if not isinstance(raw_row, list):
             continue
         cells = [clean_cell(cell) for cell in raw_row]
-        if len(cells) < 9 or not re.fullmatch(r"DR-\d{1,3}", cells[0].upper()):
+        if not cells or not re.fullmatch(r"DR-\d{1,3}", cells[0].upper()):
             continue
         code = cells[0].upper()
+        # A recognized but truncated/shifted component must invalidate the
+        # whole candidate, never disappear silently from a PASS snapshot.
+        if len(cells) != 9 or not cells[1]:
+            raise ValueError(f"invalid AFIR counter row shape: {code}")
         sector = cells[1]
         key = (code, sector.casefold())
         if key in seen:
@@ -162,6 +223,8 @@ def parse_rows(table_rows: list[list[Any]]) -> list[dict[str, Any]]:
         seen.add(key)
         opens_local, opens_iso = parse_local_datetime(cells[3])
         closes_local, closes_iso = parse_local_datetime(cells[4])
+        if dt.datetime.fromisoformat(closes_iso) <= dt.datetime.fromisoformat(opens_iso):
+            raise ValueError(f"AFIR counter session closes before or at opening: {code}")
         available_funds_eur, available_funds_status = parse_available_funds(cells[8])
         parsed.append(
             {
@@ -193,12 +256,71 @@ def decimal_total(rows: list[dict[str, Any]], field: str) -> str | None:
     return f"{total:.2f}"
 
 
+def summary_totals_valid(rows: list[dict[str, Any]], summary: dict[str, Any]) -> bool:
+    """Verify stored totals against structured rows; never infer a missing amount."""
+    fields = {
+        "sessionAllocationEur": "sessionAllocationTotalEur",
+        "submissionCeilingEur": "submissionCeilingTotalEur",
+        "submittedPublicValueEur": "submittedPublicValueTotalEur",
+        "availableFundsEur": "availableFundsTotalEur",
+    }
+    try:
+        for field, total_field in fields.items():
+            for row in rows:
+                if field not in row:
+                    return False
+                value = row[field]
+                if value is not None and (
+                    not isinstance(value, str) or not re.fullmatch(r"[0-9]+\.[0-9]{2}", value)
+                ):
+                    return False
+            if total_field not in summary or summary[total_field] != decimal_total(rows, field):
+                return False
+        counts = [row.get("submittedProjectCount") for row in rows]
+        return (
+            all(type(value) is int and value >= 0 for value in counts)
+            and type(summary.get("submittedProjectCount")) is int
+            and summary["submittedProjectCount"] == sum(counts)
+        )
+    except (ArithmeticError, ValueError, TypeError):
+        return False
+
+
+def row_semantics_valid(rows: list[dict[str, Any]]) -> bool:
+    """Validate persisted session dates and explicit counter status, without inferring OPEN."""
+    try:
+        for row in rows:
+            for prefix in ("opensAt", "closesAt"):
+                local, iso = parse_local_datetime(row[prefix + "Local"])
+                if row[prefix + "Local"] != local or row[prefix + "Iso"] != iso:
+                    return False
+            if dt.datetime.fromisoformat(row["closesAtIso"]) <= dt.datetime.fromisoformat(row["opensAtIso"]):
+                return False
+            status, amount = row["availableFundsStatus"], row["availableFundsEur"]
+            if status == "EXHAUSTED":
+                if amount != "0.00":
+                    return False
+            elif status == "UNKNOWN":
+                if amount is not None:
+                    return False
+            elif status == "REPORTED":
+                if not isinstance(amount, str) or not re.fullmatch(r"[0-9]+\.[0-9]{2}", amount):
+                    return False
+            else:
+                return False
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return False
+    return True
+
+
 def canonical_digest(rows: list[dict[str, Any]]) -> str:
     encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
 def load_source_bytes(url: str, fixture: Path | None) -> tuple[bytes, str | None, int | None]:
+    if normalize_counter_url(url) != COUNTER_URL:
+        raise SourceTransportError("AFIR counter requested URL is not the exact official endpoint")
     if fixture is not None:
         return fixture.read_bytes(), None, 200
     response = fetch(url)
@@ -206,6 +328,12 @@ def load_source_bytes(url: str, fixture: Path | None) -> tuple[bytes, str | None
         raise SourceTransportError(
             f"AFIR counter fetch failed: status={response.get('status')} error={response.get('error')}"
         )
+    # urllib follows redirects. The final endpoint, not the requested URL,
+    # identifies the actual authority of the bytes.
+    if normalize_counter_url(str(response.get("url") or "")) != COUNTER_URL:
+        raise SourceTransportError("AFIR counter final URL is not the exact official endpoint")
+    if response.get("status") != 200 or "html" not in str(response.get("content_type") or "").lower():
+        raise SourceTransportError("AFIR counter response is not a successful HTML representation")
     return response["data"], response.get("content_type"), response.get("status")
 
 
@@ -229,15 +357,62 @@ def valid_last_known_good(path: Path, canonical_url: str) -> dict[str, Any] | No
     rows = payload.get("rows")
     if payload.get("source") != "AFIR" or payload.get("status") != "PASS":
         return None
-    if normalize_counter_url(str(payload.get("canonicalUrl") or "")) != normalize_counter_url(canonical_url):
+    if (
+        normalize_counter_url(canonical_url) != COUNTER_URL
+        or normalize_counter_url(str(payload.get("canonicalUrl") or "")) != COUNTER_URL
+    ):
         return None
     if policy.get("publishableDedicatedSnapshot") is not True:
         return None
     if not isinstance(rows, list) or not rows:
         return None
-    for key in ("sourceFingerprint", "snapshotFingerprint"):
-        if not re.fullmatch(r"[0-9a-f]{64}", clean_cell(payload.get(key))):
+    if not all(isinstance(row, dict) for row in rows):
+        return None
+    provenance = payload.get("provenance")
+    summary = payload.get("summary")
+    if not isinstance(provenance, dict) or not isinstance(summary, dict):
+        return None
+    for key in ("corpusFingerprint", "sourceFingerprint", "snapshotFingerprint"):
+        value = payload.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             return None
+        if provenance.get(key) != value:
+            return None
+    if provenance.get("authority") != "AFIR" or provenance.get("evidenceType") != "OFFICIAL_LIVE_COUNTER":
+        return None
+    try:
+        if canonical_digest(rows) != payload["snapshotFingerprint"]:
+            return None
+        identities = {(row["interventionCode"], row["sector"].strip().casefold()) for row in rows}
+        if len(identities) != len(rows) or any(
+            not re.fullmatch(r"DR-\d{1,3}", code) or not sector for code, sector in identities
+        ):
+            return None
+        codes = sorted({code for code, _ in identities})
+        if (
+            type(summary.get("rowCount")) is not int
+            or summary["rowCount"] != len(rows)
+            or type(summary.get("interventionCount")) is not int
+            or summary["interventionCount"] != len(codes)
+            or summary.get("interventions") != codes
+            or not summary_totals_valid(rows, summary)
+            or not row_semantics_valid(rows)
+        ):
+            return None
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    observed_at = payload.get("sourceObservedAt")
+    try:
+        observed = dt.datetime.fromisoformat(observed_at)
+        if observed.utcoffset() is None or provenance.get("sourceObservedAt") != observed_at:
+            return None
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if any(policy.get(field) is not False for field in (
+        "autoPromoteIntoDossierBudget", "callStatusInferenceAllowed",
+        "eligibilityInferenceAllowed", "scoringInferenceAllowed",
+    )):
+        return None
     return payload
 
 
@@ -386,8 +561,27 @@ def run(corpus_path: Path, output_path: Path, fixture: Path | None = None) -> in
                 }
             )
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
-        return 2
+        # Stop downstream readers when the existing artifact is invalid.
+        return 1 if not lkg and output_path.exists() else 2
 
+    if snapshot["status"] != "PASS":
+        lkg = valid_last_known_good(output_path, canonical_url)
+        if lkg:
+            print(json.dumps({
+                "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
+                "attemptStatus": snapshot["status"],
+                "failClosed": True,
+                "lastKnownGoodPreserved": True,
+                "outputUnchanged": True,
+                "canonicalUrl": canonical_url,
+                "attemptSourceFingerprint": snapshot.get("sourceFingerprint"),
+                "attemptCorpusFingerprint": snapshot.get("corpusFingerprint"),
+                "attemptParseError": snapshot.get("parseError"),
+                "lastKnownGoodSourceObservedAt": lkg.get("sourceObservedAt"),
+                "lastKnownGoodSnapshotFingerprint": lkg.get("snapshotFingerprint"),
+            }, ensure_ascii=False, sort_keys=True))
+            return 2
+        # No valid LKG: retain the existing non-publishable diagnostic contract.
     write_json(output_path, snapshot)
     print(json.dumps({"status": snapshot["status"], **snapshot["summary"]}, ensure_ascii=False, sort_keys=True))
     return 0 if snapshot["status"] == "PASS" else 2
