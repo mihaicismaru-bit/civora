@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "observed_at": "2026-12-18T19:00:32.065267Z",
+  "observed_at": "2026-12-19T10:09:43.138729Z",
   "policy": "health-hash-stage-only-no-auto-adoption",
   "sources": [
     {
@@ -103,21 +103,18 @@
       "class": "romania_sectoral_preparation",
       "stage": "ROMANIA_PREPARATION",
       "url": "https://fed.mai.gov.ro/in/eu-2028-2034/",
-      "ok": true,
-      "http_status": 200,
-      "final_url": "https://fed.mai.gov.ro/in/eu-2028-2034/",
-      "bytes": 118941,
-      "semantic_sha256": "6398cac41bf431a99e5c99bfcc35df68c657e724eac786d0a425762ab409240e",
+      "ok": false,
+      "health": "FAIL",
+      "error": "HTTPError: HTTP Error 403: Forbidden",
       "semantic_hash_changed": false,
       "review_required": false,
-      "auto_promote_legislative_stage": false,
-      "health": "PASS"
+      "auto_promote_legislative_stage": false
     }
   ],
   "summary": {
     "total": 8,
-    "pass": 2,
-    "fail": 6,
+    "pass": 1,
+    "fail": 7,
     "review_required": 0
   }
 }
