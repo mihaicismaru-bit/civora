@@ -255,6 +255,27 @@ def pasi_html(pasi) -> str:
     return '<ol class="pasi">' + "".join(f"<li><h3>{a}</h3><p>{b}</p></li>" for a, b in pasi) + "</ol>"
 
 
+def poza(p: dict) -> str:
+    if not p["poza"]:
+        return ""
+    return f'<img class="poza" src="{fisier(p["poza"])}" width="800" height="1000" loading="lazy" alt="{esc(p["nume"])}">'
+
+
+def citat(text: str) -> str:
+    """„le-am” rămâne pe același rând."""
+    return re.sub(r"\w+-\w+", r'<span class="legat">\g<0></span>', esc(text))
+
+
+def om(p: dict) -> str:
+    fapte = "".join(f"<dt>{esc(a)}</dt><dd>{esc(b)}</dd>" for a, b in p["fapte"])
+    return f"""<article class="lat bloc om"><div class="om-vorba">{poza(p)}<blockquote><p>{citat(p['citat'])}</p></blockquote></div>
+<div><h2>{esc(p['nume'])}</h2><p class="etapa">{esc(p['rol'])}</p><p>{esc(p['text'])}</p><dl class="date">{fapte}</dl><p><a href="{p['sursa'][1]}">{esc(p['sursa'][0])}</a></p></div></article>"""
+
+
+def oameni_scurt() -> str:
+    return '<ul class="oameni">' + "".join(f'<li>{poza(p)}<figure><blockquote><p>{citat(p["citat_scurt"])}</p></blockquote><figcaption><a href="/despre/">{esc(p["nume"])}</a>, {esc(p["rol"][0].lower() + p["rol"][1:])}</figcaption></figure></li>' for p in C.ECHIPA) + "</ul>"
+
+
 # --- pagini ----------------------------------------------------------------
 
 def acasa(f, apeluri, verificat, azi):
@@ -271,6 +292,7 @@ def acasa(f, apeluri, verificat, azi):
 {bloc_apeluri(alege_pentru_vitrina(apeluri, azi), verificat)}</section>
 <section class="fond"><div class="lat bloc"><h2>Cum începem</h2>{pasi_html(C.PASI_COLABORARE)}</div></section>
 <section class="lat bloc coloane"><div><h2>Din {f['an_infiintare']}, în județul {f['judet']}</h2><p>Oamenii din echipă au condus proiecte europene de antreprenoriat, formare profesională și competențe digitale. Iată trei dintre ele.</p><p><a href="/proiecte/">Vezi toate proiectele</a> și <a href="/despre/">cine suntem</a></p></div><ul class="simple">{proiecte}</ul></section>
+<section class="lat oameni-bloc"><h2>Cu cine lucrezi</h2>{oameni_scurt()}</section>
 <section class="fond"><div class="lat bloc coloane"><div><h2>Patru semne că trebuie să te oprești</h2><p>Valabile pentru orice consultant, inclusiv pentru noi.</p></div><ul class="simple">{semne}</ul></div></section>
 <section class="lat bloc coloane"><h2>Întrebări frecvente</h2><div class="faq">{faq}</div></section>
 {inchidere()}"""
@@ -325,12 +347,13 @@ def pagina_proiecte(f):
 
 
 def pagina_despre(f):
-    ech = "".join(f'<li><h3>{p["nume"]}</h3><p class="etapa">{p["rol"]}</p><p>{p["text"]}</p><p><a href="{p["sursa"][1]}">{p["sursa"][0]}</a></p></li>' for p in C.ECHIPA)
+    prim, *restul = C.ECHIPA
+    ech = om(prim) + "".join(f'<div class="fond">{om(p)}</div>' for p in restul)
     sediu = f'<dt>Adresă</dt><dd>{esc(f["sediu"])}</dd>' if f["sediu"] else f'<dt>Județ</dt><dd>{f["judet"]}</dd>'
-    return f"""<section class="erou scurt"><div class="lat"><h1>Firmă de consultanță din Vâlcea, din {f['an_infiintare']}</h1><p class="lead">Pregătim proiecte cu finanțare europeană și le administrăm după semnarea contractului.</p></div></section>
-<section class="lat bloc coloane"><h2>Cu cine lucrezi</h2><ul class="simple">{ech}</ul></section>
-<section class="fond"><div class="lat bloc coloane"><h2>Datele firmei</h2><dl class="date"><dt>Denumire</dt><dd>{f['denumire_legala']}</dd><dt>CUI</dt><dd>{f['cui']}</dd><dt>Registrul Comerțului</dt><dd>{f['reg_com']}</dd>{sediu}<dt>Activitate</dt><dd>Consultanță pentru afaceri și management</dd></dl></div></section>
-<section class="lat bloc coloane"><h2>Apelurile de finanțare</h2><p>Lista de pe eucons.ro vine de pe <a href="https://partener.eu/">partener.eu</a>, unde calendarul oficial este verificat zilnic.</p></section>{inchidere()}"""
+    return f"""<section class="erou scurt"><div class="lat"><h1>Firmă de consultanță din Vâlcea, din {f['an_infiintare']}</h1><p class="lead">Doi oameni care au scris și au condus proiecte europene. Cu ei vorbești direct.</p></div></section>
+{ech}
+<section><div class="lat bloc coloane"><h2>Datele firmei</h2><dl class="date"><dt>Denumire</dt><dd>{f['denumire_legala']}</dd><dt>CUI</dt><dd>{f['cui']}</dd><dt>Registrul Comerțului</dt><dd>{f['reg_com']}</dd>{sediu}<dt>Activitate</dt><dd>Consultanță pentru afaceri și management</dd></dl></div></section>
+<section class="fond"><div class="lat bloc coloane"><h2>Apelurile de finanțare</h2><p>Lista de pe eucons.ro vine de pe <a href="https://partener.eu/">partener.eu</a>, unde calendarul oficial este verificat zilnic.</p></div></section>{inchidere()}"""
 
 
 def pagina_contact(f):
