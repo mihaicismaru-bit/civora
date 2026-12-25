@@ -229,7 +229,7 @@ ADMISE = [
 # îl aprobă persoana căreia îi aparține. „poza” este un fișier din static/ (portret 4:5) sau None.
 ECHIPA = [
     {
-        "nume": "Mihai Cismaru", "rol": "Scrierea proiectelor și managementul lor", "poza": None,
+        "nume": "Mihai Cismaru", "rol": "Scrierea proiectelor și managementul lor", "poza": "mihai-cismaru.jpg",
         "citat": "Multe dintre proiectele pe care le-am scris le-am și condus, ani la rând. Așa am învățat să nu promit într-o cerere ceva ce nu pot dovedi la rambursare.",
         "citat_scurt": "Dacă proiectul tău nu trece de condițiile din ghid, îți spun înainte să cheltui bani pe el.",
         "text": "Lucrează cu fonduri europene din 2010. A fost manager de proiect la GRANT Plus, START INVEST și START ROMANIA, prin care au fost finanțate peste 100 de planuri de afaceri. Cu el vorbești de la prima verificare a apelului până la ultimul raport.",
