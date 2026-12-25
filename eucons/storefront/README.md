@@ -7,7 +7,7 @@ Site static. Se construiește fără dependențe:
 
 | Fișier | Ce conține |
 |---|---|
-| `firma.json` | contact, prețuri, referințe, termene de apel corectate. `null` = nu apare pe site |
+| `firma.json` | contact, prețuri, termene de apel corectate. `null` = nu apare pe site |
 | `continut.py` | serviciile, întrebările, echipa, proiectele, redirecționările de la adresele vechi |
 | `build.py` | paginile și alegerea apelurilor |
 | `static/` | CSS, JavaScript, fontul Archivo (licență OFL) |
