@@ -379,7 +379,7 @@ def pagina_confidentialitate(f):
     return text_juridic("Confidențialitate", [
         ("Cine răspunde de date", f"{f['denumire_legala']}, CUI {f['cui']}, {f['email']}."),
         ("Ce colectează site-ul", "Nimic din ce scrii în formular. Formularul pregătește un text pe dispozitivul tău, iar tu alegi dacă îl trimiți. Nu folosim cookie-uri și nici instrumente de analiză a traficului. Site-ul este găzduit de GitHub Pages, care poate înregistra adresa IP a vizitatorilor, din motive de securitate."),
-        ("Ce facem cu mesajul tău", "Dacă ne scrii, folosim numele, datele de contact și descrierea proiectului ca să îți răspundem și să pregătim oferta, la cererea ta. Nu te abonăm la nimic."),
+        ("Ce facem cu mesajul tău", "Dacă ne scrii, folosim numele, datele de contact și descrierea proiectului ca să îți răspundem și să pregătim oferta, la cererea ta. Mesajele primite pe email sunt copiate într-un spațiu privat găzduit de GitHub, iar la citirea lor și la pregătirea răspunsurilor folosim Claude, asistentul companiei Anthropic. Nu te abonăm la nimic."),
         ("Cât păstrăm", "Cererile care nu devin contract se șterg după cel mult 180 de zile de la ultima discuție. Pentru contracte se aplică termenele legale de păstrare."),
         ("Drepturile tale", f"Poți cere acces, corectare, ștergere, restricționare sau portabilitate și te poți opune prelucrării, la {f['email']}. Te poți adresa și Autorității Naționale de Supraveghere a Prelucrării Datelor cu Caracter Personal, la dataprotection.ro."),
     ])
