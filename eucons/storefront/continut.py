@@ -225,15 +225,33 @@ ADMISE = [
     ("Economie sustenabilă prin digitalizare și locuri de muncă verzi", "318079"),
 ]
 
+# Faptele vin din CV-uri și din paginile publice citate la „sursa”. Un citat apare pe site numai după ce
+# îl aprobă persoana căreia îi aparține. „poza” este un fișier din static/ (portret 4:5) sau None.
 ECHIPA = [
     {
-        "nume": "Mihai Cismaru", "rol": "Finanțări europene și management de proiect",
-        "text": "Manager de proiect în proiecte cu finanțare europeană din 2010, printre care GRANT Plus, START ROMANIA și START INVEST. Economist și licențiat în drept.",
+        "nume": "Mihai Cismaru", "rol": "Scrierea proiectelor și managementul lor", "poza": "mihai-cismaru.jpg",
+        "citat": "Multe dintre proiectele pe care le-am scris le-am și condus, ani la rând. Așa am învățat să nu promit într-o cerere ceva ce nu pot dovedi la rambursare.",
+        "citat_scurt": "Dacă proiectul tău nu trece de condițiile din ghid, îți spun înainte să cheltui bani pe el.",
+        "text": "Lucrează cu fonduri europene din 2010. A fost manager de proiect la GRANT Plus, START INVEST și START ROMANIA, prin care au fost finanțate peste 100 de planuri de afaceri. Cu el vorbești de la prima verificare a apelului până la ultimul raport.",
+        "fapte": [
+            ("Management de proiect", "Peste 11 ani de contracte ca manager de proiect"),
+            ("Scriere", "În 2023, opt cereri pentru economie socială. Toate opt au fost admise la evaluarea tehnică și financiară."),
+            ("Studii", "Economist, Academia de Studii Economice. Licențiat în drept, Universitatea din București."),
+            ("Certificări", "Expert achiziții publice și formator"),
+        ],
         "sursa": ("Pagina proiectului GRANT Plus", "https://www.ccivl.ro/grant-plus/"),
     },
     {
-        "nume": "Valentin Cismaru", "rol": "Coordonare și mediul de afaceri",
-        "text": "Președinte al Camerei de Comerț și Industrie Vâlcea, instituție la a cărei reînființare a contribuit în 1990. Experiență în management de proiect și afaceri internaționale.",
+        "nume": "Valentin Cismaru", "rol": "Mediul de afaceri și parteneriate", "poza": None,
+        "citat": "Lucrez cu firmele din Vâlcea din 1990. Cele care au reușit cu fonduri europene știau ce vor să construiască înainte să se deschidă apelul.",
+        "citat_scurt": "Spune-mi întâi ce vrei să construiești. Apelul îl căutăm după aceea.",
+        "text": "Conduce Camera de Comerț și Industrie Vâlcea din 1990, când a contribuit la reînființarea ei. A fost manager de proiect în programe de formare profesională cu bani europeni și cunoaște firmele și instituțiile de aici.",
+        "fapte": [
+            ("Camera de Comerț", "Președinte la Vâlcea din 1990. Vicepreședinte al Camerei Naționale între 2007 și 2010."),
+            ("Management de proiect", "Trei proiecte de calificare și ocupare, între 2009 și 2013"),
+            ("Studii", "Inginer, Politehnica din Cluj. Cursuri postuniversitare de drept comercial și de afaceri internaționale."),
+            ("Limbi străine", "Engleză, franceză și italiană"),
+        ],
         "sursa": ("Despre CCI Vâlcea", "https://www.ccivl.ro/despre-cci/"),
     },
 ]
