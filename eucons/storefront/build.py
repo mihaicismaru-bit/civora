@@ -59,7 +59,10 @@ def apeluri_deschise(azi: dt.date, firma: dict) -> tuple[list[dict], str]:
     rez = []
     for a in brut["calls"]:
         a = dict(a)
-        a.update({k: v for k, v in corectate.get(f"{a['program']}|{a['nr_apel']}", {}).items() if k == "end_date"})
+        # corecția contează numai cât timp calendarul oficial arată un termen mai vechi
+        corectat = corectate.get(f"{a['program']}|{a['nr_apel']}", {}).get("end_date", "")
+        if a.get("end_date") and corectat > a["end_date"]:
+            a["end_date"] = corectat
         start, sfarsit = a.get("start_date"), a.get("end_date")
         cine = (a.get("beneficiari_eligibili") or "").strip()
         if a["stare_apel"] != "VALIDAT" or not start or not sfarsit:
