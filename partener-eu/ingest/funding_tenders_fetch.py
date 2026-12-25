@@ -126,7 +126,10 @@ def _safe_json_post(endpoint: str, *, text: str, page_size: int, page_number: in
         headers=_request_headers(accept="application/json, text/plain, */*", content_type=content_type),
     )
     op = opener or build_opener()
-    with op.open(req, timeout=30) as response:
+    # Only the initial catalogue query gets extra time. Keep per-topic and
+    # facet budgets unchanged and never replay a request automatically.
+    timeout = 60 if endpoint == SEARCH_ENDPOINT and text == "***" and page_number == 1 else 30
+    with op.open(req, timeout=timeout) as response:
         final_url = response.geturl()
         final = urlparse(final_url)
         if final.scheme != "https" or final.hostname != ALLOWED_API_HOST:
