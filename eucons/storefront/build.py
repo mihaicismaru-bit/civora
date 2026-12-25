@@ -146,13 +146,13 @@ def pagina(f: dict, cale: str, titlu: str, descriere: str, corp: str, index: boo
 <body>
 <a class="sari" href="#continut">Sari la conținut</a>
 <header class="sus"><div class="lat">
-<a class="logo" href="/">Euroconsult</a>
+<a class="logo" href="/">{SIGLA}</a>
 <nav aria-label="Principal">{nav}</nav>
 <a class="buton" href="/contact/">Cere ofertă</a>
 </div></header>
 <main id="continut">{corp}</main>
 <footer class="jos"><div class="lat">
-<div><p class="logo">Euroconsult</p><p>{esc(f['denumire_legala'])}<br>CUI {f['cui']}, {f['reg_com']}{sediu}</p></div>
+<div><p class="logo">{SIGLA}</p><p>{esc(f['denumire_legala'])}<br>CUI {f['cui']}, {f['reg_com']}{sediu}</p></div>
 <div><h2>Servicii</h2><ul>{servicii}</ul></div>
 <div><h2>Pentru</h2><ul>{publicuri}</ul></div>
 <div><h2>Contact</h2><ul>{contact_direct(f)}<li><a href="/termeni/">Termeni</a></li><li><a href="/confidentialitate/">Confidențialitate</a></li></ul></div>
@@ -169,6 +169,9 @@ def lista(xs, clasa="") -> str:
 def pret(f: dict, sid: str) -> str:
     p = f["preturi"].get(sid)
     return f'<p class="pret"><b>{esc(p)}</b></p>' if p else '<p class="pret"><b>Preț în oferta scrisă,</b> înainte să semnezi.</p>'
+
+
+SIGLA = '<svg viewBox="5 5 22 22" aria-hidden="true"><path fill="currentColor" d="M6 7.5A1.5 1.5 0 0 1 7.5 6H14l2.5 3H26v4.5H13v2h10v4H13v2h13V26H7.5A1.5 1.5 0 0 1 6 24.5z"/></svg><span>EURO<span class="subtire">consult</span></span>'
 
 
 def dosar(f: dict) -> str:
@@ -248,8 +251,9 @@ def acasa(f, apeluri, verificat, azi):
     semne = "".join(f"<li><h3>{a}</h3><p>{b}</p></li>" for a, b in C.SEMNE)
     proiecte = "".join(f'<li><h3>{p["titlu"]}</h3><p>{p["scurt"]}</p></li>' for p in C.REZULTATE)
     return f"""<section class="erou"><div class="lat">
-<h1>Scriem proiecte cu finanțare europeană și le ducem până la ultima rambursare</h1>
-<p class="lead">Pentru companii, instituții publice și ONG-uri. Alege unde ești acum și vezi ce primești.</p>
+<div class="erou-sus"><div><h1>Scriem proiecte cu finanțare europeană și le ducem până la ultima rambursare</h1>
+<p class="lead">Pentru companii, instituții publice și ONG-uri. Alege unde ești acum și vezi ce primești.</p></div>
+<img src="/dosar.svg" width="528" height="376" alt="Un dosar deschis din care se ridică un atelier, o școală și o casă, cu munții în spate"></div>
 {dosar(f)}
 </div></section>
 <section class="lat bloc"><div class="cap"><h2>Apeluri la care poți depune acum</h2><p>{len(apeluri)} apeluri deschise pentru companii, instituții publice și ONG-uri. <a href="/finantari/">Vezi-le pe toate</a></p></div>
