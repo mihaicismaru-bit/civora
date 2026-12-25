@@ -53,6 +53,10 @@ for cale, p in pagini.items():
         elif cale != "/finantari/" and u.fragment and tinta != "/finantari/" and u.fragment not in pagini[tinta].iduri:
             erori.append(f"{cale}: ancoră lipsă {leg}")
 
+for fis in rad.rglob("*.html"):
+    if re.search(r'(?:href|src)="/[\w-]+\.(?:css|js|svg)"', fis.read_text(encoding="utf-8")):
+        erori.append(f"{fis.name}: fișier static fără versiune în adresă")
+
 azi = dt.date.today().isoformat()
 if any(s < azi for p in pagini.values() for s in p.sfarsituri):
     erori.append("apel expirat în listă")
