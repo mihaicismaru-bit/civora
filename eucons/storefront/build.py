@@ -246,7 +246,7 @@ def pasi_html(pasi) -> str:
 def acasa(f, apeluri, verificat, azi):
     faq = "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in C.INTREBARI)
     semne = "".join(f"<li><h3>{a}</h3><p>{b}</p></li>" for a, b in C.SEMNE)
-    proiecte = "".join(f'<li><h3>{p["titlu"]}</h3><p>{p["rezultat"]}</p></li>' for p in C.PROIECTE)
+    proiecte = "".join(f'<li><h3>{p["titlu"]}</h3><p>{p["scurt"]}</p></li>' for p in C.REZULTATE)
     return f"""<section class="erou"><div class="lat">
 <h1>Scriem proiecte cu finanțare europeană și le ducem până la ultima rambursare</h1>
 <p class="lead">Pentru companii, instituții publice și ONG-uri. Alege unde ești acum și vezi ce primești.</p>
@@ -255,7 +255,7 @@ def acasa(f, apeluri, verificat, azi):
 <section class="lat bloc"><div class="cap"><h2>Apeluri la care poți depune acum</h2><p>{len(apeluri)} apeluri deschise pentru companii, instituții publice și ONG-uri. <a href="/finantari/">Vezi-le pe toate</a></p></div>
 {bloc_apeluri(alege_pentru_vitrina(apeluri, azi), verificat)}</section>
 <section class="fond"><div class="lat bloc"><h2>Cum începem</h2>{pasi_html(C.PASI_COLABORARE)}</div></section>
-<section class="lat bloc coloane"><div><h2>Din {f['an_infiintare']}, în județul {f['judet']}</h2><p>Euroconsult a fost partener în proiecte europene de dezvoltare rurală și de formare profesională.</p><p><a href="/proiecte/">Vezi proiectele</a> și <a href="/despre/">cine suntem</a></p></div><ul class="simple">{proiecte}</ul></section>
+<section class="lat bloc coloane"><div><h2>Din {f['an_infiintare']}, în județul {f['judet']}</h2><p>Oamenii din echipă au condus proiecte europene de antreprenoriat, formare profesională și competențe digitale. Iată trei dintre ele.</p><p><a href="/proiecte/">Vezi toate proiectele</a> și <a href="/despre/">cine suntem</a></p></div><ul class="simple">{proiecte}</ul></section>
 <section class="fond"><div class="lat bloc coloane"><div><h2>Patru semne că trebuie să te oprești</h2><p>Valabile pentru orice consultant, inclusiv pentru noi.</p></div><ul class="simple">{semne}</ul></div></section>
 <section class="lat bloc coloane"><h2>Întrebări frecvente</h2><div class="faq">{faq}</div></section>
 {inchidere()}"""
@@ -295,14 +295,23 @@ def pagina_apeluri(apeluri, verificat):
 
 
 def pagina_proiecte(f):
-    def fisa(p):
-        return f'<li><h2>{esc(p["titlu"])}</h2><dl><dt>Rolul nostru</dt><dd>{esc(p["rol"])}</dd><dt>Ce am făcut</dt><dd>{esc(p["text"])}</dd><dt>Rezultat</dt><dd>{esc(p["rezultat"])}</dd><dt>Cod proiect</dt><dd>{esc(p["cod"])}</dd></dl></li>'
-    return f'<section class="erou scurt"><div class="lat"><h1>Proiecte în care am lucrat</h1><p class="lead">Publicăm numai proiecte în care rolul Euroconsult este consemnat în documente. De aceea lista este scurtă.</p></div></section><section class="lat bloc"><ul class="fise">{"".join(fisa(p) for p in C.PROIECTE + f["referinte"])}</ul></section>{inchidere()}'
+    rezultate = "".join(f'<li><h3>{esc(p["titlu"])}</h3><p>{esc(p["rezultat"])}</p><dl><dt>Rolul echipei</dt><dd>{esc(p["rol"])}</dd><dt>Organizația</dt><dd>{esc(p["unde"])}, {p["ani"]}</dd><dt>Cod proiect</dt><dd>{esc(p["cod"])}</dd></dl></li>' for p in C.REZULTATE)
+    partener = "".join(f'<li><h3>{esc(p["titlu"])}</h3><p>{esc(p["text"])}</p><p class="meta">{esc(p["cod"])}</p></li>' for p in C.PARTENER)
+    registru = "".join(
+        f'<h3>{esc(t)}</h3><table class="registru"><thead><tr><th scope="col">Proiect</th><th scope="col">Organizația</th><th scope="col">Rolul echipei</th></tr></thead><tbody>'
+        + "".join(f'<tr><th scope="row">{esc(n)}<span class="meta">{esc(c)}</span></th><td>{esc(o)}</td><td>{esc(r)}</td></tr>' for n, c, o, r in randuri)
+        + "</tbody></table>" for t, randuri in C.REGISTRU)
+    admise = "".join(f'<li>{esc(n)} <span class="meta">SMIS {c}</span></li>' for n, c in C.ADMISE)
+    return f"""<section class="erou scurt"><div class="lat"><h1>Proiecte la care a lucrat echipa noastră</h1><p class="lead">În cele mai multe, oamenii din Euroconsult au fost angajați de organizația care a derulat proiectul. În două, firma a fost partener.</p></div></section>
+<section class="lat bloc"><h2>Ce a rămas după proiect</h2><ul class="fise">{rezultate}</ul></section>
+<section class="fond"><div class="lat bloc coloane"><h2>Euroconsult ca partener</h2><ul class="simple">{partener}</ul></div></section>
+<section class="lat bloc"><h2>Celelalte proiecte</h2>{registru}</section>
+<section class="fond"><div class="lat bloc coloane"><div><h2>Admise la evaluare</h2><p>Au trecut de evaluarea tehnică și financiară, dar nu aveau contract semnat în noiembrie 2026.</p></div><ul class="simple">{admise}</ul></div></section>{inchidere()}"""
 
 
 def pagina_despre(f):
     ech = "".join(f'<li><h3>{p["nume"]}</h3><p class="etapa">{p["rol"]}</p><p>{p["text"]}</p><p><a href="{p["sursa"][1]}">{p["sursa"][0]}</a></p></li>' for p in C.ECHIPA)
-    sediu = f'<dt>Sediu</dt><dd>{esc(f["sediu"])}</dd>' if f["sediu"] else f'<dt>Județ</dt><dd>{f["judet"]}</dd>'
+    sediu = f'<dt>Adresă</dt><dd>{esc(f["sediu"])}</dd>' if f["sediu"] else f'<dt>Județ</dt><dd>{f["judet"]}</dd>'
     return f"""<section class="erou scurt"><div class="lat"><h1>Firmă de consultanță din Vâlcea, din {f['an_infiintare']}</h1><p class="lead">Pregătim proiecte cu finanțare europeană și le administrăm după semnarea contractului.</p></div></section>
 <section class="lat bloc coloane"><h2>Cu cine lucrezi</h2><ul class="simple">{ech}</ul></section>
 <section class="fond"><div class="lat bloc coloane"><h2>Datele firmei</h2><dl class="date"><dt>Denumire</dt><dd>{f['denumire_legala']}</dd><dt>CUI</dt><dd>{f['cui']}</dd><dt>Registrul Comerțului</dt><dd>{f['reg_com']}</dd>{sediu}<dt>Activitate</dt><dd>Consultanță pentru afaceri și management</dd></dl></div></section>
@@ -347,7 +356,7 @@ def construieste(tinta: Path, azi: dt.date) -> dict:
         "/": ("Euroconsult: consultanță pentru proiecte cu fonduri europene", "Verificarea eligibilității, scrierea proiectului, implementare și rambursări, pentru companii, instituții publice și ONG-uri.", acasa(f, apeluri, verificat, azi)),
         "/servicii/": ("Servicii de consultanță pentru fonduri europene | Euroconsult", "Verificarea eligibilității, scrierea și depunerea proiectului, implementarea și deblocarea proiectelor cu probleme.", pagina_servicii(f)),
         "/finantari/": ("Apeluri de finanțare europeană deschise acum | Euroconsult", f"{len(apeluri)} apeluri deschise pentru companii, instituții publice și ONG-uri, din calendarul oficial.", pagina_apeluri(apeluri, verificat)),
-        "/proiecte/": ("Proiecte europene în care am lucrat | Euroconsult", "Rolul Euroconsult în proiecte de dezvoltare rurală și formare profesională.", pagina_proiecte(f)),
+        "/proiecte/": ("Proiecte europene în care am lucrat | Euroconsult", "Proiecte de antreprenoriat, formare profesională și servicii sociale la care a lucrat echipa Euroconsult.", pagina_proiecte(f)),
         "/despre/": ("Despre Euroconsult, consultanță din Vâlcea", "Cine sunt oamenii din Euroconsult și datele firmei.", pagina_despre(f)),
         "/contact/": ("Cere ofertă | Euroconsult", "Spune-ne unde ești cu proiectul și primești o ofertă scrisă.", pagina_contact(f)),
         "/termeni/": ("Termeni de utilizare | Euroconsult", "Condițiile de utilizare a site-ului eucons.ro.", pagina_termeni(f)),

@@ -139,27 +139,96 @@ SEMNE = [
     ("Ești grăbit să semnezi", "Termenul apelului este public. Verifică-l singur în calendarul oficial."),
 ]
 
-PROIECTE = [
+# Referințe aprobate de Mihai la 25.12.2026. Rolurile vin din contractele de muncă și CV-urile
+# echipei, iar rezultatele din raportul final sau din CV. Nu se trec aici proiecte aflate în
+# evaluare, ciorne sau respinse.
+REZULTATE = [
     {
-        "titlu": "RO4 RURALBIZ, dezvoltare rurală și antreprenoriat",
-        "cod": "POSDRU/83/5.2/S/47717",
-        "rol": "Partener",
-        "text": "Proiect multiregional, cu mai mulți parteneri. Euroconsult a asigurat consultanță antreprenorială și și-a urmărit propriile obligații de implementare.",
-        "rezultat": "Indicatorii sunt consemnați în evidența firmei ca îndepliniți la termenele din graficul de activități.",
+        "titlu": "GRANT Plus", "cod": "POCU 105600", "ani": "2018–2020",
+        "unde": "Camera de Comerț și Industrie Vâlcea", "rol": "Management de proiect, formare și monitorizarea firmelor finanțate",
+        "scurt": "40 de firme înființate și 89 de locuri de muncă create.",
+        "rezultat": "340 de persoane instruite, 313 planuri de afaceri depuse, 40 de firme înființate și finanțate, 89 de locuri de muncă create.",
     },
     {
-        "titlu": "Competență prin calificare, formare profesională în turism",
-        "cod": "POSDRU/108/2.3/G/83018",
-        "rol": "Partener",
-        "text": "Calificarea angajaților din turism. Euroconsult a contribuit la activitățile de implementare ale proiectului.",
-        "rezultat": "Indicatorii sunt consemnați în evidența firmei ca îndepliniți la termen.",
+        "titlu": "START INVEST", "cod": "POCU 105598", "ani": "2018–2021",
+        "unde": "Fundația Antreprenoriat Social", "rol": "Management de proiect",
+        "scurt": "40 de planuri de afaceri finanțate în Regiunea Vest.",
+        "rezultat": "Aproximativ 300 de persoane instruite și 40 de planuri de afaceri finanțate în Regiunea Vest.",
     },
+    {
+        "titlu": "START ROMANIA", "cod": "POCU 105605", "ani": "2017–2020",
+        "unde": "Fundația Centrul de Pregătire Profesională Vâlcea", "rol": "Management de proiect și recrutarea participanților",
+        "scurt": "24 de planuri de afaceri finanțate pentru românii din diaspora.",
+        "rezultat": "Aproximativ 300 de români din diaspora instruiți și 24 de planuri de afaceri finanțate.",
+    },
+]
+
+PARTENER = [
+    {
+        "titlu": "RO4 RURALBIZ, inițiative pentru dezvoltare rurală", "cod": "POSDRU/83/5.2/S/47717",
+        "text": "Consultanță antreprenorială în regiunile Sud-Vest Oltenia și Vest.",
+    },
+    {
+        "titlu": "Competență prin calificare, șanse și stabilitate pe piața muncii", "cod": "POSDRU/108/2.3/G/83018",
+        "text": "Pregătirea angajaților pentru meseria de administrator de pensiune turistică, în Sud-Vest Oltenia.",
+    },
+]
+
+_CCI = "Camera de Comerț și Industrie Vâlcea"
+_CPP = "Fundația Centrul de Pregătire Profesională Vâlcea"
+_FAS = "Fundația Antreprenoriat Social"
+
+# (titlu, cod, organizația, rolul echipei)
+REGISTRU = [
+    ("Contracte semnate în programele 2021–2027", [
+        ("Calificare și Adaptabilitate", "SMIS 313159", _CCI, "Scriere și management de proiect"),
+        ("Avans în Carieră", "SMIS 313175", _CCI, "Scriere și management de proiect"),
+        ("Excelență în Carieră", "SMIS 313176", _CPP, "Scriere și coordonarea grupului țintă"),
+        ("Dezvoltare și Performanță", "SMIS 313177", _CPP, "Scriere și coordonarea grupului țintă"),
+        ("Stagii de practică, Colegiul Energetic Râmnicu Vâlcea", "SMIS 309980", _CCI, "Scriere și buget"),
+        ("Stagii de practică, Colegiul Energetic Râmnicu Vâlcea", "SMIS 313376", _FAS, "Depunere și contractare"),
+        ("Stagii de practică, Liceul Constantin Brâncoveanu Horezu", "SMIS 310252", _CCI, "Scriere și management de proiect"),
+        ("Stagii de practică, Liceul Tehnologic Căpitan Nicolae Pleșoianu", "SMIS 310224", _CCI, "Depunere și management de proiect"),
+        ("Îngrijire la domiciliu pentru vârstnici", "SMIS 352881", "Comuna Ștefănești, Vâlcea", "Gestionarea proiectului"),
+        ("Centru sportiv și cultural pentru copii", "SMIS 336864", "Comuna Ștefănești, Vâlcea", "Gestionarea proiectului"),
+    ]),
+    ("Proiecte din perioada 2014–2020", [
+        ("Train4IT, competențe digitale pentru angajați", "POCU 142935", _CCI, "Management de proiect"),
+        ("IT4SME, competențe digitale pentru angajați", "POCU 142934", _CCI, "Management de proiect"),
+        ("ACCENT pe calificare", "POCU 136095", _CCI, "Management de proiect și recrutarea participanților"),
+        ("EDU Activ", "POCU 128258", _CCI, "Management de proiect"),
+    ]),
+    ("Proiecte din perioada 2007–2013", [
+        ("Academia Gusturilor Românești", "POSDRU 126890", _FAS, "Management de proiect"),
+        ("Academia Gusturilor Românești Vest", "POSDRU 130010", _FAS + ", Filiala Arad", "Management de proiect"),
+        ("FUTURE, formare pentru mediul rural", "POSDRU 127663", _FAS, "Management de proiect și coordonarea formării"),
+        ("EGAL, egalitate de șanse pe piața muncii", "POSDRU 127008", _FAS, "Management de proiect și incluziune socială"),
+        ("PROFI, calificare profesională", "POSDRU 136093", _CCI, "Recrutarea participanților"),
+        ("Dezvoltarea culturii antreprenoriale în Caraș-Severin, Alba și Vâlcea", "POSDRU 52320", _CCI, "Management de proiect la partener"),
+        ("O calificare în turism", "POSDRU 58195", _CCI, "Management de proiect la partener"),
+        ("Pregătirea specialiștilor în mecanică, hidraulică și pneumatică", "POSDRU 47649", _CCI, "Coordonare la partener"),
+        ("Schemă inovativă de adaptabilitate și specializare", "POSDRU 51296", _CCI, "Coordonarea regională a formării"),
+        ("Educația antreprenorială, cheia competitivității IMM-urilor", "POSDRU 62928", _FAS, "Programe de formare"),
+        ("Creșterea gradului de ocupare a șomerilor din Sud-Vest Oltenia", "POSDRU 75764", _CPP, "Management de proiect"),
+        ("Un viitor mai bun, o calificare mai bună", "POSDRU 34909", _CPP, "Management de proiect"),
+        ("Fii profesionist, califică-te!", "POSDRU 80040", _CPP, "Informare și publicitate"),
+        ("PRO RURAL", "POSDRU 54377", _CPP, "Expertiză în management"),
+        ("Sprijin antreprenorial", "POSDRU 37047", _CPP, "Comunicare"),
+    ]),
+]
+
+# Admise la evaluarea tehnică și financiară, fără contract semnat la 23.11.2026.
+ADMISE = [
+    ("Grant4SES urban", "310471"), ("InVest4SOCIAL urban", "310472"), ("Urban InVest", "310490"),
+    ("Grant SOCIAL urban", "312010"), ("Grant4SES rural", "310509"), ("InVest4SOCIAL rural", "310487"),
+    ("Rural InVest", "310511"), ("Grant SOCIAL rural", "312029"), ("Economia Socială Vest și Sud-Vest", "316689"),
+    ("Economie sustenabilă prin digitalizare și locuri de muncă verzi", "318079"),
 ]
 
 ECHIPA = [
     {
         "nume": "Mihai Cismaru", "rol": "Finanțări europene și management de proiect",
-        "text": "Manager de proiect în proiecte cu finanțare europeană, printre care GRANT Plus, derulat de Camera de Comerț și Industrie Vâlcea.",
+        "text": "Manager de proiect în proiecte cu finanțare europeană din 2010, printre care GRANT Plus, START ROMANIA și START INVEST. Economist și licențiat în drept.",
         "sursa": ("Pagina proiectului GRANT Plus", "https://www.ccivl.ro/grant-plus/"),
     },
     {
