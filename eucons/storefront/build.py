@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
+import hashlib
 import html
 import json
 import re
@@ -116,6 +118,12 @@ def contact_direct(f: dict) -> str:
     return "".join(f"<li>{p}</li>" for p in parti)
 
 
+@functools.cache
+def fisier(nume: str) -> str:
+    """Adresa se schimbă odată cu fișierul, ca browserul să nu pună stilul vechi, din memorie, pe pagina nouă."""
+    return f"/{nume}?v={hashlib.sha256((AICI / 'static' / nume).read_bytes()).hexdigest()[:10]}"
+
+
 def pagina(f: dict, cale: str, titlu: str, descriere: str, corp: str, index: bool = True) -> str:
     nav = "".join(f'<a href="{h}"{" aria-current=page" if cale == h else ""}>{t}</a>' for h, t in NAV)
     servicii = "".join(f'<li><a href="{s["cale"]}">{s["nume"]}</a></li>' for s in C.SERVICII)
@@ -139,11 +147,11 @@ def pagina(f: dict, cale: str, titlu: str, descriere: str, corp: str, index: boo
 <link rel="canonical" href="{ORIGINE}{cale}">
 <meta property="og:type" content="website"><meta property="og:locale" content="ro_RO"><meta property="og:site_name" content="Euroconsult">
 <meta property="og:title" content="{esc(titlu)}"><meta property="og:description" content="{esc(descriere)}">
-<meta property="og:url" content="{ORIGINE}{cale}"><meta property="og:image" content="{ORIGINE}/og.png">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:url" content="{ORIGINE}{cale}"><meta property="og:image" content="{ORIGINE}{fisier('og.png')}">
+<link rel="icon" href="{fisier('favicon.svg')}" type="image/svg+xml">
 <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css">
-<script defer src="/site.js"></script>
+<link rel="stylesheet" href="{fisier('site.css')}">
+<script defer src="{fisier('site.js')}"></script>
 <script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>
 </head>
 <body>
@@ -174,7 +182,7 @@ def pret(f: dict, sid: str) -> str:
     return f'<p class="pret"><b>{esc(p)}</b></p>' if p else '<p class="pret"><b>Preț în oferta scrisă,</b> înainte să semnezi.</p>'
 
 
-SIGLA = '<svg viewBox="5 5 22 22" aria-hidden="true"><path fill="currentColor" d="M6 7.5A1.5 1.5 0 0 1 7.5 6H14l2.5 3H26v4.5H13v2h10v4H13v2h13V26H7.5A1.5 1.5 0 0 1 6 24.5z"/></svg><span>EURO<span class="subtire">consult</span></span>'
+SIGLA = '<svg width="36" height="36" viewBox="5 5 22 22" aria-hidden="true"><path fill="currentColor" d="M6 7.5A1.5 1.5 0 0 1 7.5 6H14l2.5 3H26v4.5H13v2h10v4H13v2h13V26H7.5A1.5 1.5 0 0 1 6 24.5z"/></svg><span>EURO<span class="subtire">consult</span></span>'
 
 
 def dosar(f: dict) -> str:
@@ -256,7 +264,7 @@ def acasa(f, apeluri, verificat, azi):
     return f"""<section class="erou"><div class="lat">
 <div class="erou-sus"><div><h1>Scriem proiecte cu finanțare europeană și le ducem până la ultima rambursare</h1>
 <p class="lead">Pentru companii, instituții publice și ONG-uri. Alege unde ești acum și vezi ce primești.</p></div>
-<img src="/dosar.svg" width="528" height="376" alt="Un dosar deschis din care se ridică un atelier, o școală și o casă, cu munții în spate"></div>
+<img src="{fisier('dosar.svg')}" width="528" height="376" alt="Un dosar deschis din care se ridică un atelier, o școală și o casă, cu munții în spate"></div>
 {dosar(f)}
 </div></section>
 <section class="lat bloc"><div class="cap"><h2>Apeluri la care poți depune acum</h2><p>{len(apeluri)} apeluri deschise pentru companii, instituții publice și ONG-uri. <a href="/finantari/">Vezi-le pe toate</a></p></div>
