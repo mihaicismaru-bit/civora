@@ -140,24 +140,24 @@ SEMNE = [
 ]
 
 # Referințe aprobate de Mihai la 25.12.2026. Rolurile vin din contractele de muncă și CV-urile
-# echipei, iar rezultatele din raportul final sau din CV. Nu se trec aici proiecte aflate în
+# echipei; scrierea și depunerea, la toate, sunt confirmate de Mihai (25.12.2026). Rezultatele vin din raportul final sau din CV. Nu se trec aici proiecte aflate în
 # evaluare, ciorne sau respinse.
 REZULTATE = [
     {
         "titlu": "GRANT Plus", "cod": "POCU 105600", "ani": "2018–2020",
-        "unde": "Camera de Comerț și Industrie Vâlcea", "rol": "Management de proiect, formare și monitorizarea firmelor finanțate",
+        "unde": "Camera de Comerț și Industrie Vâlcea", "rol": "Scriere, depunere, management de proiect, formare și monitorizarea firmelor finanțate",
         "scurt": "40 de firme înființate și 89 de locuri de muncă create.",
         "rezultat": "340 de persoane instruite, 313 planuri de afaceri depuse, 40 de firme înființate și finanțate, 89 de locuri de muncă create.",
     },
     {
         "titlu": "START INVEST", "cod": "POCU 105598", "ani": "2018–2021",
-        "unde": "Fundația Antreprenoriat Social", "rol": "Management de proiect",
+        "unde": "Fundația Antreprenoriat Social", "rol": "Scriere, depunere și management de proiect",
         "scurt": "40 de planuri de afaceri finanțate în Regiunea Vest.",
         "rezultat": "Aproximativ 300 de persoane instruite și 40 de planuri de afaceri finanțate în Regiunea Vest.",
     },
     {
         "titlu": "START ROMANIA", "cod": "POCU 105605", "ani": "2017–2020",
-        "unde": "Fundația Centrul de Pregătire Profesională Vâlcea", "rol": "Management de proiect și recrutarea participanților",
+        "unde": "Fundația Centrul de Pregătire Profesională Vâlcea", "rol": "Scriere, depunere, management de proiect și recrutarea participanților",
         "scurt": "24 de planuri de afaceri finanțate pentru românii din diaspora.",
         "rezultat": "Aproximativ 300 de români din diaspora instruiți și 24 de planuri de afaceri finanțate.",
     },
@@ -181,39 +181,39 @@ _FAS = "Fundația Antreprenoriat Social"
 # (titlu, cod, organizația, rolul echipei)
 REGISTRU = [
     ("Contracte semnate în programele 2021–2027", [
-        ("Calificare și Adaptabilitate", "SMIS 313159", _CCI, "Scriere și management de proiect"),
-        ("Avans în Carieră", "SMIS 313175", _CCI, "Scriere și management de proiect"),
-        ("Excelență în Carieră", "SMIS 313176", _CPP, "Scriere și coordonarea grupului țintă"),
-        ("Dezvoltare și Performanță", "SMIS 313177", _CPP, "Scriere și coordonarea grupului țintă"),
-        ("Stagii de practică, Colegiul Energetic Râmnicu Vâlcea", "SMIS 309980", _CCI, "Scriere și buget"),
-        ("Stagii de practică, Colegiul Energetic Râmnicu Vâlcea", "SMIS 313376", _FAS, "Depunere și contractare"),
-        ("Stagii de practică, Liceul Constantin Brâncoveanu Horezu", "SMIS 310252", _CCI, "Scriere și management de proiect"),
-        ("Stagii de practică, Liceul Tehnologic Căpitan Nicolae Pleșoianu", "SMIS 310224", _CCI, "Depunere și management de proiect"),
-        ("Îngrijire la domiciliu pentru vârstnici", "SMIS 352881", "Comuna Ștefănești, Vâlcea", "Gestionarea proiectului"),
-        ("Centru sportiv și cultural pentru copii", "SMIS 336864", "Comuna Ștefănești, Vâlcea", "Gestionarea proiectului"),
+        ("Calificare și Adaptabilitate", "SMIS 313159", _CCI, "Scriere, depunere și management de proiect"),
+        ("Avans în Carieră", "SMIS 313175", _CCI, "Scriere, depunere și management de proiect"),
+        ("Excelență în Carieră", "SMIS 313176", _CPP, "Scriere, depunere și coordonarea grupului țintă"),
+        ("Dezvoltare și Performanță", "SMIS 313177", _CPP, "Scriere, depunere și coordonarea grupului țintă"),
+        ("Stagii de practică, Colegiul Energetic Râmnicu Vâlcea", "SMIS 309980", _CCI, "Scriere, depunere și buget"),
+        ("Stagii de practică, Colegiul Energetic Râmnicu Vâlcea", "SMIS 313376", _FAS, "Scriere, depunere și contractare"),
+        ("Stagii de practică, Liceul Constantin Brâncoveanu Horezu", "SMIS 310252", _CCI, "Scriere, depunere și management de proiect"),
+        ("Stagii de practică, Liceul Tehnologic Căpitan Nicolae Pleșoianu", "SMIS 310224", _CCI, "Scriere, depunere și management de proiect"),
+        ("Îngrijire la domiciliu pentru vârstnici", "SMIS 352881", "Comuna Ștefănești, Vâlcea", "Scriere și depunere"),
+        ("Centru sportiv și cultural pentru copii", "SMIS 336864", "Comuna Ștefănești, Vâlcea", "Scriere și depunere"),
     ]),
     ("Proiecte din perioada 2014–2020", [
-        ("Train4IT, competențe digitale pentru angajați", "POCU 142935", _CCI, "Management de proiect"),
-        ("IT4SME, competențe digitale pentru angajați", "POCU 142934", _CCI, "Management de proiect"),
-        ("ACCENT pe calificare", "POCU 136095", _CCI, "Management de proiect și recrutarea participanților"),
-        ("EDU Activ", "POCU 128258", _CCI, "Management de proiect"),
+        ("Train4IT, competențe digitale pentru angajați", "POCU 142935", _CCI, "Scriere, depunere și management de proiect"),
+        ("IT4SME, competențe digitale pentru angajați", "POCU 142934", _CCI, "Scriere, depunere și management de proiect"),
+        ("ACCENT pe calificare", "POCU 136095", _CCI, "Scriere, depunere, management de proiect și recrutarea participanților"),
+        ("EDU Activ", "POCU 128258", _CCI, "Scriere, depunere și management de proiect"),
     ]),
     ("Proiecte din perioada 2007–2013", [
-        ("Academia Gusturilor Românești", "POSDRU 126890", _FAS, "Management de proiect"),
-        ("Academia Gusturilor Românești Vest", "POSDRU 130010", _FAS + ", Filiala Arad", "Management de proiect"),
-        ("FUTURE, formare pentru mediul rural", "POSDRU 127663", _FAS, "Management de proiect și coordonarea formării"),
-        ("EGAL, egalitate de șanse pe piața muncii", "POSDRU 127008", _FAS, "Management de proiect și incluziune socială"),
-        ("PROFI, calificare profesională", "POSDRU 136093", _CCI, "Recrutarea participanților"),
-        ("Dezvoltarea culturii antreprenoriale în Caraș-Severin, Alba și Vâlcea", "POSDRU 52320", _CCI, "Management de proiect la partener"),
-        ("O calificare în turism", "POSDRU 58195", _CCI, "Management de proiect la partener"),
-        ("Pregătirea specialiștilor în mecanică, hidraulică și pneumatică", "POSDRU 47649", _CCI, "Coordonare la partener"),
-        ("Schemă inovativă de adaptabilitate și specializare", "POSDRU 51296", _CCI, "Coordonarea regională a formării"),
-        ("Educația antreprenorială, cheia competitivității IMM-urilor", "POSDRU 62928", _FAS, "Programe de formare"),
-        ("Creșterea gradului de ocupare a șomerilor din Sud-Vest Oltenia", "POSDRU 75764", _CPP, "Management de proiect"),
-        ("Un viitor mai bun, o calificare mai bună", "POSDRU 34909", _CPP, "Management de proiect"),
-        ("Fii profesionist, califică-te!", "POSDRU 80040", _CPP, "Informare și publicitate"),
-        ("PRO RURAL", "POSDRU 54377", _CPP, "Expertiză în management"),
-        ("Sprijin antreprenorial", "POSDRU 37047", _CPP, "Comunicare"),
+        ("Academia Gusturilor Românești", "POSDRU 126890", _FAS, "Scriere, depunere și management de proiect"),
+        ("Academia Gusturilor Românești Vest", "POSDRU 130010", _FAS + ", Filiala Arad", "Scriere, depunere și management de proiect"),
+        ("FUTURE, formare pentru mediul rural", "POSDRU 127663", _FAS, "Scriere, depunere, management de proiect și coordonarea formării"),
+        ("EGAL, egalitate de șanse pe piața muncii", "POSDRU 127008", _FAS, "Scriere, depunere, management de proiect și incluziune socială"),
+        ("PROFI, calificare profesională", "POSDRU 136093", _CCI, "Scriere, depunere și recrutarea participanților"),
+        ("Dezvoltarea culturii antreprenoriale în Caraș-Severin, Alba și Vâlcea", "POSDRU 52320", _CCI, "Scriere, depunere și management de proiect la partener"),
+        ("O calificare în turism", "POSDRU 58195", _CCI, "Scriere, depunere și management de proiect la partener"),
+        ("Pregătirea specialiștilor în mecanică, hidraulică și pneumatică", "POSDRU 47649", _CCI, "Scriere, depunere și coordonare la partener"),
+        ("Schemă inovativă de adaptabilitate și specializare", "POSDRU 51296", _CCI, "Scriere, depunere și coordonarea regională a formării"),
+        ("Educația antreprenorială, cheia competitivității IMM-urilor", "POSDRU 62928", _FAS, "Scriere, depunere și programe de formare"),
+        ("Creșterea gradului de ocupare a șomerilor din Sud-Vest Oltenia", "POSDRU 75764", _CPP, "Scriere, depunere și management de proiect"),
+        ("Un viitor mai bun, o calificare mai bună", "POSDRU 34909", _CPP, "Scriere, depunere și management de proiect"),
+        ("Fii profesionist, califică-te!", "POSDRU 80040", _CPP, "Scriere, depunere, informare și publicitate"),
+        ("PRO RURAL", "POSDRU 54377", _CPP, "Scriere, depunere și expertiză în management"),
+        ("Sprijin antreprenorial", "POSDRU 37047", _CPP, "Scriere, depunere și comunicare"),
     ]),
 ]
 

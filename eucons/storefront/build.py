@@ -302,7 +302,7 @@ def pagina_proiecte(f):
         + "".join(f'<tr><th scope="row">{esc(n)}<span class="meta">{esc(c)}</span></th><td>{esc(o)}</td><td>{esc(r)}</td></tr>' for n, c, o, r in randuri)
         + "</tbody></table>" for t, randuri in C.REGISTRU)
     admise = "".join(f'<li>{esc(n)} <span class="meta">SMIS {c}</span></li>' for n, c in C.ADMISE)
-    return f"""<section class="erou scurt"><div class="lat"><h1>Proiecte la care a lucrat echipa noastră</h1><p class="lead">În cele mai multe, oamenii din Euroconsult au fost angajați de organizația care a derulat proiectul. În două, firma a fost partener.</p></div></section>
+    return f"""<section class="erou scurt"><div class="lat"><h1>Proiecte la care a lucrat echipa noastră</h1><p class="lead">Le-am scris și le-am depus pe toate. În cele mai multe, oamenii din Euroconsult au fost angajați de organizația care a derulat proiectul. În două, firma a fost partener.</p></div></section>
 <section class="lat bloc"><h2>Ce a rămas după proiect</h2><ul class="fise">{rezultate}</ul></section>
 <section class="fond"><div class="lat bloc coloane"><h2>Euroconsult ca partener</h2><ul class="simple">{partener}</ul></div></section>
 <section class="lat bloc"><h2>Celelalte proiecte</h2>{registru}</section>
