@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-26T13:00:46Z",
+  "generatedAt": "2026-12-26T18:09:21Z",
   "readiness": "DEGRADED_FAIL_CLOSED",
   "policy": {
     "purpose": "unified-search-and-evidence-index",
@@ -34,7 +34,7 @@
       "observedAt": "2026-10-31T11:17:43.497124+00:00",
       "freshness": {
         "status": "STALE",
-        "ageHours": 1345.72,
+        "ageHours": 1350.86,
         "maxAgeHours": 4
       },
       "itemCount": 66,
@@ -60,7 +60,7 @@
       "observedAt": "2026-12-26T12:44:14.437131+00:00",
       "freshness": {
         "status": "CURRENT",
-        "ageHours": 0.28,
+        "ageHours": 5.42,
         "maxAgeHours": 8
       },
       "itemCount": 30,
@@ -87,8 +87,8 @@
       "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
       "observedAt": "2026-12-26T12:01:05.004561+00:00",
       "freshness": {
-        "status": "CURRENT",
-        "ageHours": 0.99,
+        "status": "STALE",
+        "ageHours": 6.14,
         "maxAgeHours": 4
       },
       "itemCount": 1,
@@ -110,7 +110,7 @@
         "REGISTERED_SOURCE_DEPENDENCIES"
       ],
       "status": "DEGRADED",
-      "observedAt": "2026-12-26T12:52:19.946798Z",
+      "observedAt": "2026-12-26T18:00:52.980160Z",
       "freshness": {
         "status": "CURRENT",
         "ageHours": 0.14,
@@ -3328,34 +3328,36 @@
     },
     "freshness": {
       "status": "DEGRADED",
-      "current": 63,
+      "current": 62,
       "total": 64,
       "slaBreaches": [
-        "AFIR_CORPUS"
+        "AFIR_CORPUS",
+        "MIPE_CORPUS"
       ],
       "materialStatus": "DEGRADED",
-      "materialCurrent": 26,
+      "materialCurrent": 25,
       "materialTotal": 27,
       "materialSlaBreaches": [
-        "AFIR_CORPUS"
+        "AFIR_CORPUS",
+        "MIPE_CORPUS"
       ],
       "sources": [
         {
           "sourceId": "AFIR_CORPUS",
           "status": "STALE",
-          "ageHours": 1345.72,
+          "ageHours": 1350.86,
           "maxAgeHours": 4
         },
         {
           "sourceId": "MIPE_CORPUS",
-          "status": "CURRENT",
-          "ageHours": 0.99,
+          "status": "STALE",
+          "ageHours": 6.14,
           "maxAgeHours": 4
         },
         {
           "sourceId": "PEO_CALENDAR",
           "status": "CURRENT",
-          "ageHours": 0.28,
+          "ageHours": 5.42,
           "maxAgeHours": 8
         },
         {
@@ -3807,12 +3809,7 @@
           "availableSourceIds": [
             "SRC-ADRVEST-PTJ-ACTIVE",
             "SRC-OIRBI-PEO",
-            "SRC-OIRBI-PIDS",
-            "SRC-OIRCENTRU-PEO",
-            "SRC-OIRNE-PEO",
-            "SRC-OIRVEST-PEO",
-            "SRC-OIRVEST-PEO-GUIDES",
-            "SRC-OIRVEST-PEO-MANUALS"
+            "SRC-OIRBI-PIDS"
           ]
         },
         {
@@ -3851,7 +3848,7 @@
         "observedAt": "2026-10-31T11:17:43.497124+00:00",
         "freshness": {
           "status": "STALE",
-          "ageHours": 1345.72,
+          "ageHours": 1350.86,
           "maxAgeHours": 4
         },
         "itemCount": 66,
@@ -3888,8 +3885,8 @@
         "status": "DEGRADED_LAST_KNOWN_GOOD_PRESERVED",
         "observedAt": "2026-12-26T12:01:05.004561+00:00",
         "freshness": {
-          "status": "CURRENT",
-          "ageHours": 0.99,
+          "status": "STALE",
+          "ageHours": 6.14,
           "maxAgeHours": 4
         },
         "itemCount": 1,
@@ -3929,7 +3926,7 @@
         "observedAt": "2026-12-26T12:44:14.437131+00:00",
         "freshness": {
           "status": "CURRENT",
-          "ageHours": 0.28,
+          "ageHours": 5.42,
           "maxAgeHours": 8
         },
         "itemCount": 30,
@@ -3972,7 +3969,7 @@
         "owner": "ADR Centru / Autoritatea de Management Programul Regiunea Centru",
         "canonicalUrl": "https://regiocentru.ro/actiuni",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4008,7 +4005,7 @@
         "owner": "ADR Centru",
         "canonicalUrl": "https://adrcentru.ro/csf/catalogul-surselor-de-finantare-iulie-2026",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4046,7 +4043,7 @@
         "owner": "ADR Centru / OI Programul Tranzitie Justa",
         "canonicalUrl": "https://adrcentru.ro/category/ptj-centru/ptj-implementare/ptj-ghiduri-consultare",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4084,7 +4081,7 @@
         "owner": "ADR Vest / OI Programul Tranzitie Justa",
         "canonicalUrl": "https://adrvest.ro/programul-tranzitie-justa-ghiduri-de-finantare-active",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4117,7 +4114,7 @@
         "owner": "AJOFM Valcea / ANOFM",
         "canonicalUrl": "https://anofm.ro/valcea/categorie/statistica-somaj",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4150,7 +4147,7 @@
         "owner": "ARACIP",
         "canonicalUrl": "https://aracip.eu/categorii-documente/info-unitati-invatamant-registre",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4184,7 +4181,7 @@
         "owner": "Financial Mechanism Office / EEA Civil Society Fund in Romania",
         "canonicalUrl": "https://eeagrants.org/en/eea-civil-society-fund-romania/calls",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4218,7 +4215,7 @@
         "owner": "Financial Mechanism Office / EEA and Norway Grants",
         "canonicalUrl": "https://eeagrants.org/en/fmo/documents-library/mou-romania-2021-2028-eea-1",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4252,7 +4249,7 @@
         "owner": "Portal Legislativ / Ministerul Investitiilor si Proiectelor Europene",
         "canonicalUrl": "https://legislatie.just.ro/Public/DetaliiDocument/311903",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4288,7 +4285,7 @@
         "owner": "Ministerul Investitiilor si Proiectelor Europene / Granturile SEE si Norvegiene",
         "canonicalUrl": "https://eeagrants.ro/documente",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4322,7 +4319,7 @@
         "owner": "Financial Mechanism Office / EEA and Norway Grants",
         "canonicalUrl": "https://eeagrants.org/en/fmo/documents-library/mou-romania-2021-2028-norway",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4356,7 +4353,7 @@
         "owner": "Portal Legislativ / Ministerul Investitiilor si Proiectelor Europene",
         "canonicalUrl": "https://legislatie.just.ro/Public/DetaliiDocument/311914",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4392,7 +4389,7 @@
         "owner": "Financial Mechanism Office / EEA and Norway Grants",
         "canonicalUrl": "https://eeagrants.org/en/fmo/news/renewed-cooperation-romania",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4425,7 +4422,7 @@
         "owner": "CINEA / Connecting Europe Facility",
         "canonicalUrl": "https://cinea.ec.europa.eu/programmes/connecting-europe-facility_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4458,7 +4455,7 @@
         "owner": "European Commission / DG JUST CERV",
         "canonicalUrl": "https://commission.europa.eu/funding-and-tenders/find-funding/eu-funding-programmes/citizens-equality-rights-and-values-programme_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4491,7 +4488,7 @@
         "owner": "European Commission / Creative Europe",
         "canonicalUrl": "https://culture.ec.europa.eu/funding/calls",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4524,7 +4521,7 @@
         "owner": "European Commission / DG CONNECT",
         "canonicalUrl": "https://digital-strategy.ec.europa.eu/en/activities/work-programmes-digital",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4557,7 +4554,7 @@
         "owner": "European Innovation Council / EISMEA",
         "canonicalUrl": "https://eic.ec.europa.eu/eic-funding-opportunities/eic-2026-work-programme_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4590,7 +4587,7 @@
         "owner": "European Commission / Erasmus+",
         "canonicalUrl": "https://erasmus-plus.ec.europa.eu/erasmus-programme-guide",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4623,7 +4620,7 @@
         "owner": "European Commission / DG SANTE EU4Health",
         "canonicalUrl": "https://health.ec.europa.eu/funding/eu4health-programme-2021-2027-vision-healthier-european-union_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4656,7 +4653,7 @@
         "owner": "European Urban Initiative",
         "canonicalUrl": "https://portico.urban-initiative.eu/urban-panorama/call-for-proposals",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4689,7 +4686,7 @@
         "owner": "European Commission / Funding & Tenders Portal",
         "canonicalUrl": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/home",
         "status": "DEGRADED",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4722,7 +4719,7 @@
         "owner": "European Commission / DG Research and Innovation",
         "canonicalUrl": "https://research-and-innovation.ec.europa.eu/funding/funding-opportunities/funding-programmes-and-open-calls/horizon-europe_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4755,7 +4752,7 @@
         "owner": "European Commission / DG CLIMA Innovation Fund",
         "canonicalUrl": "https://climate.ec.europa.eu/areas-action/eu-funding-climate-action/innovation-fund/calls-proposals_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4788,7 +4785,7 @@
         "owner": "European Commission / DG Justice and Consumers",
         "canonicalUrl": "https://commission.europa.eu/funding-and-tenders/find-funding/eu-funding-programmes/justice-programme_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4821,7 +4818,7 @@
         "owner": "CINEA / LIFE Programme",
         "canonicalUrl": "https://cinea.ec.europa.eu/life-calls-proposals-2026_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4854,7 +4851,7 @@
         "owner": "European Commission",
         "canonicalUrl": "https://commission.europa.eu/strategy-and-policy/eu-budget/long-term-eu-budget/eu-budget-2028-2034_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4887,7 +4884,7 @@
         "owner": "European Commission / Single Market Programme",
         "canonicalUrl": "https://commission.europa.eu/funding-and-tenders/find-funding/eu-funding-programmes/single-market-programme/overview/calls-proposals_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4920,7 +4917,7 @@
         "owner": "European Commission / European Solidarity Corps",
         "canonicalUrl": "https://youth.europa.eu/solidarity/organisations/calls-for-proposals_en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4953,7 +4950,7 @@
         "owner": "Institutul National de Statistica",
         "canonicalUrl": "https://statistici.insse.ro/tempoins",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -4986,7 +4983,7 @@
         "owner": "Interreg Danube Region Programme Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://interreg-danube.eu/calls-for-proposals",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5019,7 +5016,7 @@
         "owner": "Interreg Europe Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://interregeurope.eu/",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5052,7 +5049,7 @@
         "owner": "Interreg NEXT Black Sea Basin Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://blacksea-cbc.net/interreg-next-bsb-2021-2027/calls-for-proposals",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5085,7 +5082,7 @@
         "owner": "Interreg VI-A Romania-Bulgaria Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://interregviarobg.eu/en",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5119,7 +5116,7 @@
         "owner": "Interreg VI-A Romania-Bulgaria Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://interregviarobg.eu/en/post-2027-en",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5152,7 +5149,7 @@
         "owner": "Interreg VI-A Romania-Hungary Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://interreg-rohu.eu/en",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5186,7 +5183,7 @@
         "owner": "Interreg VI-A Romania-Hungary Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://interreg-rohu.eu/ro/programare-2027",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5219,7 +5216,7 @@
         "owner": "Interreg NEXT Romania-Republic of Moldova Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://ro-md.net/en/funding/calls-for-proposals",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5253,7 +5250,7 @@
         "owner": "Interreg NEXT Romania-Republic of Moldova Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://ro-md.net/en/news-2021-2027/public-consultation-on-the-future-interreg-romania-moldova-chapter-2028-2034",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5285,8 +5282,8 @@
         "sourceClass": "official_interreg_programme_portal",
         "owner": "Interreg IPA Romania-Serbia Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://romania-serbia.net/",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5319,8 +5316,8 @@
         "sourceClass": "official_programming_pipeline",
         "owner": "Interreg IPA Romania-Serbia Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://romania-serbia.net/post-2027",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5353,7 +5350,7 @@
         "owner": "Interreg NEXT Romania-Ukraine Managing Authority / Joint Secretariat",
         "canonicalUrl": "https://ro-ua.net/en/funding/calls-for-proposals",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5386,7 +5383,7 @@
         "owner": "Inspectoratul Scolar Judetean Valcea",
         "canonicalUrl": "https://isjvalcea.ro/",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5426,7 +5423,7 @@
         "owner": "Ministerul Afacerilor Interne / Autoritatea de Management Afaceri Interne",
         "canonicalUrl": "https://fed.mai.gov.ro/despre/lansare-apeluri",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5462,8 +5459,8 @@
         "sourceClass": "managing_authority_call_registry",
         "owner": "Ministerul Afacerilor Interne / Autoritatea de Management Afaceri Interne",
         "canonicalUrl": "https://fed.mai.gov.ro/in/apeluri",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5499,8 +5496,8 @@
         "sourceClass": "managing_authority_general_guide",
         "owner": "Ministerul Afacerilor Interne / Autoritatea de Management Afaceri Interne",
         "canonicalUrl": "https://fed.mai.gov.ro/fed-2021-2027/ghidul-general",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5533,7 +5530,7 @@
         "owner": "Ministerul Educatiei si Cercetarii / CNDIPT",
         "canonicalUrl": "https://edu.ro/profesional_tehnic",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5569,7 +5566,7 @@
         "owner": "Ministerul Investitiilor si Proiectelor Europene",
         "canonicalUrl": "https://mfe.gov.ro/granturi-see-si-norvegiene",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5604,7 +5601,7 @@
         "owner": "MySMIS2021 / MIPE ecosystem",
         "canonicalUrl": "https://resurse.mysmis2021.gov.ro/ords/repo_bo/r/mysmis-2021/finantari-programe-2021-2027",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5640,7 +5637,7 @@
         "owner": "Organism Intermediar pentru Cercetare / Autoritatea Nationala pentru Cercetare",
         "canonicalUrl": "https://www2.poc.research.gov.ro/ro/articol/4429/apeluri-de-proiecte-pos-prioritatea-5",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5676,7 +5673,7 @@
         "owner": "Organism Intermediar pentru Cercetare / Autoritatea Nationala pentru Cercetare",
         "canonicalUrl": "https://www2.poc.research.gov.ro/ro/articol/4428/apeluri-de-proiecte-pocidif-prioritatea-1",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5712,7 +5709,7 @@
         "owner": "OIR PECU Bucuresti-Ilfov",
         "canonicalUrl": "https://oirbi.ro/peo-2021-2027",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5748,7 +5745,7 @@
         "owner": "OIR PECU Bucuresti-Ilfov",
         "canonicalUrl": "https://oirbi.ro/pids-2021-2027",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5783,8 +5780,8 @@
         "sourceClass": "official_intermediate_body",
         "owner": "OIR PECU Regiunea Centru",
         "canonicalUrl": "https://oircentru.ro/peo-2021-2027",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5822,8 +5819,8 @@
         "sourceClass": "official_intermediate_body",
         "owner": "OIR PECU Regiunea Nord-Est",
         "canonicalUrl": "https://fsenordest.ro/contact_program.html",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5858,8 +5855,8 @@
         "sourceClass": "official_intermediate_body",
         "owner": "OIR PECU Regiunea Vest",
         "canonicalUrl": "https://oirvest.ro/peo-2021-2027",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5894,8 +5891,8 @@
         "sourceClass": "official_intermediate_body_guides",
         "owner": "OIR PECU Regiunea Vest",
         "canonicalUrl": "https://oirvest.ro/ghiduri-peo",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5933,8 +5930,8 @@
         "sourceClass": "official_intermediate_body_implementation",
         "owner": "OIR PECU Regiunea Vest",
         "canonicalUrl": "https://oirvest.ro/manualul-beneficiarului-instructiuni-peo",
-        "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "status": "DEGRADED",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -5967,7 +5964,7 @@
         "owner": "Fonduri UE legacy reporting",
         "canonicalUrl": "https://b.fonduri-ue.ro/ords/f?p=110:10",
         "status": "FAIL",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -6000,7 +5997,7 @@
         "owner": "Institutia Prefectului Timis",
         "canonicalUrl": "https://tm.prefectura.mai.gov.ro/informatii-de-interes-public/apeluri-de-finantare-deschise-si-viitoare",
         "status": "PASS",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -6029,7 +6026,7 @@
           "REGISTERED_SOURCE_DEPENDENCIES"
         ],
         "status": "DEGRADED",
-        "observedAt": "2026-12-26T12:52:19.946798Z",
+        "observedAt": "2026-12-26T18:00:52.980160Z",
         "freshness": {
           "status": "CURRENT",
           "ageHours": 0.14,
@@ -6063,9 +6060,17 @@
         "SRC-INS-TEMPO",
         "SRC-INTERREG-ROBG",
         "SRC-INTERREG-ROMD",
+        "SRC-INTERREG-RORS",
         "SRC-INTERREG-ROUA",
+        "SRC-MAI-FED-CALLS",
+        "SRC-MAI-FED-GENERAL-GUIDE",
         "SRC-OI-RESEARCH-HEALTH",
-        "SRC-OI-RESEARCH-POCIDIF"
+        "SRC-OI-RESEARCH-POCIDIF",
+        "SRC-OIRCENTRU-PEO",
+        "SRC-OIRNE-PEO",
+        "SRC-OIRVEST-PEO",
+        "SRC-OIRVEST-PEO-GUIDES",
+        "SRC-OIRVEST-PEO-MANUALS"
       ],
       "unrelatedSourcesRemainUsable": true,
       "gates": [
@@ -6607,24 +6612,28 @@
         },
         {
           "sourceId": "SRC-INTERREG-RORS",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "Interreg IPA Romania-Serbia 2021-2027"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
         },
         {
           "sourceId": "SRC-INTERREG-RORS-2028-2034",
-          "availability": "AVAILABLE",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
           "materialFactGate": "DISCOVERY_ONLY",
           "affectedScopes": [
             "Interreg Romania-Serbia 2028-2034"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
@@ -6671,28 +6680,32 @@
         },
         {
           "sourceId": "SRC-MAI-FED-CALLS",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "FAMI",
             "FSI",
             "IMFV"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
         },
         {
           "sourceId": "SRC-MAI-FED-GENERAL-GUIDE",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "FAMI",
             "FSI",
             "IMFV"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
@@ -6790,62 +6803,72 @@
         },
         {
           "sourceId": "SRC-OIRCENTRU-PEO",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "PEO"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
         },
         {
           "sourceId": "SRC-OIRNE-PEO",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "PEO",
             "PoIDS"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
         },
         {
           "sourceId": "SRC-OIRVEST-PEO",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "PEO"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
         },
         {
           "sourceId": "SRC-OIRVEST-PEO-GUIDES",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "PEO"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
         },
         {
           "sourceId": "SRC-OIRVEST-PEO-MANUALS",
-          "availability": "AVAILABLE",
-          "materialFactGate": "RECONCILIATION_REQUIRED",
+          "availability": "DEGRADED_LAST_KNOWN_GOOD",
+          "materialFactGate": "BLOCKED_SOURCE_DEPENDENCIES",
           "affectedScopes": [
             "PEO",
             "PoIDS"
           ],
-          "blockingReasons": [],
+          "blockingReasons": [
+            "DEGRADED_LAST_KNOWN_GOOD"
+          ],
           "lastKnownGoodPreserved": true,
           "blocksUnrelatedSources": false,
           "publishMaterialFacts": false
@@ -6895,11 +6918,11 @@
     "replay": {
       "status": "PASS",
       "algorithm": "sha256-canonical-json",
-      "referenceTime": "2026-12-26T13:00:46Z",
-      "inputDigest": "9ba4b5bd434adcd7ad0f90a12c2a749c231697727867228af22c4f2b03fba3d4",
-      "outputDigest": "94838fa9a828aca0060e39e24ddd881287e00cb40d81a0a4de40515f71f498d7",
-      "firstPassDigest": "b31eff88ee1663561873f80b8d8ad3df4bf8784f60a86d7c8261d0a073504b79",
-      "secondPassDigest": "b31eff88ee1663561873f80b8d8ad3df4bf8784f60a86d7c8261d0a073504b79",
+      "referenceTime": "2026-12-26T18:09:21Z",
+      "inputDigest": "5063f567c22f25bdcbc3582f07dc3d07164d8952a14c4f1e9b494c3c97867c87",
+      "outputDigest": "de39cbaeaab9cff622e20482b70af4a2c19605866c278f74e8d0dfca7216cea3",
+      "firstPassDigest": "2f76138e879757d30ba7526eaf7be2abbbacd8e15603467f50c3ae24ec325ae9",
+      "secondPassDigest": "2f76138e879757d30ba7526eaf7be2abbbacd8e15603467f50c3ae24ec325ae9",
       "byteEquivalent": true
     }
   },
@@ -6918,10 +6941,12 @@
       "PEO": 30
     },
     "staleOrUnknownSources": [
-      "AFIR_CORPUS"
+      "AFIR_CORPUS",
+      "MIPE_CORPUS"
     ],
     "materialStaleOrUnknownSources": [
-      "AFIR_CORPUS"
+      "AFIR_CORPUS",
+      "MIPE_CORPUS"
     ],
     "unavailableT1Sources": [
       "AFIR_CORPUS",
@@ -6929,7 +6954,10 @@
       "SRC-INS-TEMPO",
       "SRC-INTERREG-ROBG",
       "SRC-INTERREG-ROMD",
-      "SRC-INTERREG-ROUA"
+      "SRC-INTERREG-RORS",
+      "SRC-INTERREG-ROUA",
+      "SRC-MAI-FED-CALLS",
+      "SRC-MAI-FED-GENERAL-GUIDE"
     ],
     "operationalUnavailableT1Sources": [
       "AFIR_CORPUS",
@@ -6944,7 +6972,11 @@
       "SRC-INTERREG-ROBG-POST2027",
       "SRC-INTERREG-ROMD",
       "SRC-INTERREG-ROMD-2028-2034",
+      "SRC-INTERREG-RORS",
+      "SRC-INTERREG-RORS-2028-2034",
       "SRC-INTERREG-ROUA",
+      "SRC-MAI-FED-CALLS",
+      "SRC-MAI-FED-GENERAL-GUIDE",
       "SRC-MIPE-EEA-NORWAY-LANDING"
     ],
     "resolutionTasksRequired": 1,
