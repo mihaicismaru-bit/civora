@@ -30,8 +30,8 @@ try:
         module.REVIEWED_BASELINES = root / "accepted-source-baselines.json"
         path = module.TASK_DIR / "SRC-TEST.json"
 
-        # Existing behavior: a stale OPEN candidate can close only when the
-        # source returns exactly to its previous canonical baseline.
+        # A digest-only reversion is not independently reviewed evidence.
+        # Preserve the OPEN receipt byte-for-byte, even on an exact match.
         path.write_text(json.dumps({
             "schema_version": "1.2",
             "source_id": "SRC-TEST",
@@ -41,18 +41,14 @@ try:
             "material_fact_autoupdate_allowed": False,
         }), encoding="utf-8")
 
+        before = path.read_bytes()
         assert module.close_reverted_resolution_task(
             SOURCE, BASELINE, BASELINE, OBSERVED_AT
-        ) is True
-        closed = json.loads(path.read_text(encoding="utf-8"))
-        assert closed["status"] == "RESOLVED_REVERTED_TO_BASELINE"
-        assert closed["previous_semantic_sha256"] == BASELINE
-        assert closed["current_semantic_sha256"] == CANDIDATE
-        assert closed["resolved_at"] == OBSERVED_AT
-        assert closed["material_fact_autoupdate_allowed"] is False
-        assert closed["automatic_material_fact_update_allowed"] is False
-        assert closed["material_fact_action"] == "NONE"
-        assert closed["publish_authorized"] is False
+        ) is False
+        assert path.read_bytes() == before
+        assert module.pending_resolution_task("SRC-TEST") == (
+            "OPEN", (BASELINE, CANDIDATE)
+        )
 
         path.write_text(json.dumps({
             "status": "OPEN",
