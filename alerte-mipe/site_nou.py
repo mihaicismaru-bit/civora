@@ -191,6 +191,9 @@ def call_path(r: dict) -> str:
 def state(r: dict, today: dt.date) -> str | None:
     s, e = d(r.get("start_date")), d(r.get("end_date"))
     if s and e and s <= today <= e:
+        # Calendar dates lack submission times. Do not infer availability at a boundary.
+        if r.get("stare_apel") != "VALIDAT" or today in (s, e):
+            return "check"
         return "open"
     if s and s > today:
         return "soon"
@@ -234,6 +237,8 @@ def badge(r: dict, today: dt.date) -> str:
             '<span class="b urg">se închide mâine</span>' if left == 1 else f'<span class="b urg">se închide în {left} zile</span>')
     if st == "open":
         return '<span class="b ok">deschis</span>'
+    if st == "check":
+        return '<span class="b est">de verificat</span>'
     if st == "soon" and s:
         return f'<span class="b soon">din {ro(s)}</span>'
     return '<span class="b est">închis</span>'
@@ -261,6 +266,7 @@ def build_site(rows: list[dict], today: dt.date, mti_items=None, log=None, prior
     live = [r for r in rows if state(r, today)]
     live.sort(key=lambda r: (r.get("end_date") or "", r.get("denumire_apel") or ""))
     opened = [r for r in live if state(r, today) == "open"]
+    pending = [r for r in live if state(r, today) == "check"]
     upcoming = sorted([r for r in live if state(r, today) == "soon"], key=lambda r: r.get("start_date") or "")
     closing = [r for r in opened if (d(r.get("end_date")) - today).days <= SOON_CLOSE_DAYS]
     opening = [r for r in upcoming if (d(r.get("start_date")) - today).days <= SOON_OPEN_DAYS]
@@ -286,17 +292,18 @@ def build_site(rows: list[dict], today: dt.date, mti_items=None, log=None, prior
                 f'<div class=r>{badge(r, today)}<span>{esc(short(r.get("program")))}</span>'
                 f'<span>{ro(sd)} → {ro(e)}{est}</span><span>{esc(money(r.get("buget_total_euro")))}</span>'
                 f'{"<span>" + esc(r.get("zona_geografica")) + "</span>" if r.get("zona_geografica") else ""}</div></li>')
-    ordered = closing + [r for r in opened if r not in closing] + upcoming
+    ordered = closing + [r for r in opened if r not in closing] + upcoming + pending
     opts = "".join(f'<option value="{esc(prog_slug(p))}">{esc(short(p))} ({len(rs)})</option>'
                    for p, rs in sorted(progs.items(), key=lambda x: short(x[0])))
     fm_line = " · ".join(f'<a href="/fonduri-modernizare/">{esc(x["name"].split(":")[0])}</a>: {esc(x["state"])}' for x in FM_SCHEMES)
     body = f"""<h1>Ce finanțări europene poți accesa acum</h1>
-<p class=lead>{len(opened)} apeluri deschise și {len(upcoming)} programate, din calendarul oficial MFE, verificat zilnic.</p>
+<p class=lead>{len(opened)} apeluri deschise, {len(upcoming)} programate și {len(pending)} de verificat, din calendarul oficial MFE, verificat zilnic.</p>
 <div class=chips role=group aria-label="Filtre rapide">
 <button class=chip data-f="open" aria-pressed=true>Deschise acum ({len(opened)})</button>
 <button class=chip data-f="closing" aria-pressed=false>Se închid în {SOON_CLOSE_DAYS} zile ({len(closing)})</button>
 <button class=chip data-f="opening" aria-pressed=false>Se deschid în {SOON_OPEN_DAYS} zile ({len(opening)})</button>
 <button class=chip data-f="soon" aria-pressed=false>Toate programate ({len(upcoming)})</button>
+<button class=chip data-f="check" aria-pressed=false>De verificat ({len(pending)})</button>
 <button class=chip data-f="all" aria-pressed=false>Toate ({len(live)})</button></div>
 <div class=bar><input id=q type=search placeholder="Caută: IMM, școli, digitalizare, Nord-Est…" aria-label="Caută apeluri">
 <select id=p aria-label="Program"><option value="">Toate programele</option>{opts}</select></div>
@@ -308,14 +315,14 @@ def build_site(rows: list[dict], today: dt.date, mti_items=None, log=None, prior
 (function(){{const L=[...document.querySelectorAll('#l .it')],q=document.getElementById('q'),p=document.getElementById('p'),n=document.getElementById('n');
 const u=new URLSearchParams(location.search);let f=u.get('f')||'open';q.value=u.get('q')||'';p.value=u.get('program')||'';
 const N=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-function go(){{const t=N(q.value);let k=0;L.forEach(li=>{{const d=li.dataset;let ok=f=='all'||(f=='open'&&d.s=='open')||(f=='soon'&&d.s=='soon')||(f=='closing'&&d.c=='1')||(f=='opening'&&d.o=='1');
+function go(){{const t=N(q.value);let k=0;L.forEach(li=>{{const d=li.dataset;let ok=f=='all'||(f=='check'&&d.s=='check')||(f=='open'&&d.s=='open')||(f=='soon'&&d.s=='soon')||(f=='closing'&&d.c=='1')||(f=='opening'&&d.o=='1');
 ok=ok&&(!p.value||d.p==p.value)&&(!t||N(li.textContent).includes(t));li.hidden=!ok;if(ok)k++}});
 n.textContent=k+' apeluri';document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==f));
 const s=new URLSearchParams();if(f!='open')s.set('f',f);if(q.value)s.set('q',q.value);if(p.value)s.set('program',p.value);try{{history.replaceState(null,'',s.toString()?'?'+s:location.pathname)}}catch(e){{}}}}
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{{f=b.dataset.f;go()}});q.oninput=go;p.onchange=go;go()}})();
 </script>"""
     files["index.html"] = page("PARTENER.EU: finanțări europene deschise acum",
-                               f"{len(opened)} apeluri de finanțare deschise și {len(upcoming)} programate, din calendarul oficial MFE, actualizat zilnic.",
+                               f"{len(opened)} apeluri de finanțare deschise, {len(upcoming)} programate și {len(pending)} de verificat, din calendarul oficial MFE, actualizat zilnic.",
                                "", body, today, "home")
 
     # calendar complet
@@ -328,11 +335,11 @@ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{{f=b.dataset.f;go()
         for p, g in groups.items():
             out.append(f'<h3><a href="/?f=all&program={prog_slug(p)}">{esc(p)}</a></h3>' + table(g, today, prioritate))
         return "\n".join(out)
-    body = (f"<h1>Calendarul apelurilor de finanțare</h1><p class=lead>{len(opened)} apeluri sunt deschise acum și "
-            f"{len(upcoming)} sunt programate în programele europene 2021–2027 gestionate de MIPE.</p>{src_line}"
-            f"{cal_block('open', 'Deschise acum')}{cal_block('soon', 'Programate')}")
+    body = (f"<h1>Calendarul apelurilor de finanțare</h1><p class=lead>{len(opened)} apeluri sunt deschise acum, "
+            f"{len(upcoming)} sunt programate și {len(pending)} de verificat în programele europene 2021–2027 gestionate de MIPE.</p>{src_line}"
+            f"{cal_block('open', 'Deschise acum')}{cal_block('soon', 'Programate')}{cal_block('check', 'De verificat')}")
     files["calendar-apeluri/index.html"] = page("Calendarul apelurilor de finanțare MFE: deschise și programate",
-                                                f"{len(opened)} apeluri deschise și {len(upcoming)} programate, din calendarul oficial MFE, actualizat zilnic.",
+                                                f"{len(opened)} apeluri deschise, {len(upcoming)} programate și {len(pending)} de verificat, din calendarul oficial MFE, actualizat zilnic.",
                                                 "calendar-apeluri/", body, today, "calendar")
 
     # fișe de apel
@@ -341,6 +348,7 @@ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{{f=b.dataset.f;go()
         st = state(r, today)
         e, s = d(r.get("end_date")), d(r.get("start_date"))
         when = (f"Deschis. Termen: {ro(e)}." if st == "open"
+                else "Verifică disponibilitatea și ora depunerii în MySMIS." if st == "check"
                 else f"Programat să se deschidă pe {ro(s)}.")
         est = r.get("stare_apel") != "VALIDAT"
         q = urllib.parse.quote_plus(name[:120])
