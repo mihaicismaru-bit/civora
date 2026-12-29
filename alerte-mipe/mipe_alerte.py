@@ -477,7 +477,9 @@ def publish_site(state: dict, rows: list[dict], today: dt.date):
     else:
         _, c = gh("POST", "git/commits", {"message": f"partener.eu: site actualizat din calendarul MFE {today:%d.%m.%Y}",
                                           "tree": new_tree["sha"], "parents": [base]})
-        gh("PATCH", "git/refs/heads/main", {"sha": c["sha"]})
+        code, updated = gh("PATCH", "git/refs/heads/main", {"sha": c["sha"]})
+        if code != 200 or updated.get("object", {}).get("sha") != c["sha"]:
+            raise RuntimeError(f"Actualizarea referinței main nu a fost confirmată (HTTP {code})")
         print(f"Site: {len(files)} fișiere publicate, {len(gone)} șterse.")
     state["sitePaths"] = sorted(paths)
 
@@ -538,27 +540,31 @@ def main() -> int:
             f = Path(os.environ["SITE_OUT"]) / k
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(v, encoding="utf-8")
+    site_failed = False
+    site_enabled = False
     if GH_TOKEN and not DRY_RUN:
         publish_snapshot(cur, now)
         try:
             if gh("GET", f"contents/{SITE_FLAG}?ref=main")[0] == 200:
+                site_enabled = True
                 publish_site(state, rows, today)
-                raise StopIteration  # site-ul nou include și calendarul
-            # pagina se publică doar după aprobare: fișierul-steag există pe main
-            if gh("GET", "contents/alerte-mipe/PUBLICA_PAGINA?ref=main")[0] != 200:
-                raise RuntimeError("publicarea paginii nu e încă aprobată (lipsește alerte-mipe/PUBLICA_PAGINA)")
-            html, sig = build_page(rows, today)
-            prev_sig = state.get("pageSignature")
-            # republicăm când se schimbă datele sau o dată pe săptămână (data verificării)
-            if sig != prev_sig or (today - (_date(state.get("pageDate")) or dt.date.min)).days >= 7:
-                put_file(PAGE_PATH, html, f"partener.eu: calendar apeluri MFE {today:%d.%m.%Y}")
-                state["pageSignature"], state["pageDate"] = sig, today.isoformat()
-        except StopIteration:
-            pass
-        except Exception as e:  # pagina nu trebuie să blocheze alertele
-            print(f"Pagina partener.eu nu a fost publicată: {e}", file=sys.stderr)
+            else:
+                # pagina se publică doar după aprobare: fișierul-steag există pe main
+                if gh("GET", "contents/alerte-mipe/PUBLICA_PAGINA?ref=main")[0] != 200:
+                    raise RuntimeError("publicarea paginii nu e încă aprobată (lipsește alerte-mipe/PUBLICA_PAGINA)")
+                html, sig = build_page(rows, today)
+                prev_sig = state.get("pageSignature")
+                # republicăm când se schimbă datele sau o dată pe săptămână (data verificării)
+                if sig != prev_sig or (today - (_date(state.get("pageDate")) or dt.date.min)).days >= 7:
+                    put_file(PAGE_PATH, html, f"partener.eu: calendar apeluri MFE {today:%d.%m.%Y}")
+                    state["pageSignature"], state["pageDate"] = sig, today.isoformat()
+        except Exception as e:
+            site_failed = site_enabled
+            print(f"Publicare PARTENER.EU neconfirmată ({type(e).__name__}).", file=sys.stderr)
     state.update({"calls": cur, "notified": notified, "lastSuccess": now, "lastErrorAlert": None})
     state_file.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    if site_failed:
+        return 2  # colectarea și deduplicarea alertelor au fost salvate separat
     print(f"OK: {len(rows)} apeluri în calendar, {len(cur)} urmărite.")
     return 0
 
