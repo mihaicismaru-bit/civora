@@ -20,10 +20,11 @@ import json
 from pathlib import Path
 import re
 import ssl
+import urllib.error
 import urllib.request
 from typing import Any
 
-from interreg_programming_intelligence import normalize_programming_observation
+from interreg_programming_intelligence import PARSER_VERSION, normalize_programming_observation
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = ROOT / "partener-eu" / "ingest" / "source_registry.json"
@@ -134,6 +135,7 @@ def build_live_evidence(registry_path: Path = REGISTRY_PATH, *, run_id: str | No
         row: dict[str, Any] = {
             "source_id": source_id,
             "registered_url": url,
+            "parser_version": PARSER_VERSION,
             "programme": programme,
             "fetched_at": observed_at,
             "run_id": run,
@@ -143,10 +145,10 @@ def build_live_evidence(registry_path: Path = REGISTRY_PATH, *, run_id: str | No
         }
         try:
             raw, final_url, status, content_type = _fetch(url)
+            row.update(raw_hash=_sha256(raw), bytes=len(raw), http_status=status)
             text = _visible_text(raw, content_type)
             if len(text) < 120:
                 raise ValueError("low-information HTML body")
-            raw_hash = _sha256(raw)
             normalized = normalize_programming_observation(
                 {
                     "programme": programme,
@@ -155,27 +157,26 @@ def build_live_evidence(registry_path: Path = REGISTRY_PATH, *, run_id: str | No
                     "authority_url": final_url,
                 },
                 fetched_at=observed_at,
-                raw_hash=raw_hash,
+                raw_hash=row["raw_hash"],
                 run_id=run,
             )
             row.update(
                 {
                     "fetch_status": "PASS",
-                    "http_status": status,
                     "content_type": content_type,
                     "final_url": final_url,
-                    "bytes": len(raw),
-                    "raw_hash": raw_hash,
                     "normalized": normalized,
                 }
             )
         except Exception as exc:
             errors += 1
+            if isinstance(exc, urllib.error.HTTPError):
+                row["http_status"] = exc.code
             row.update(
                 {
                     "fetch_status": "FAIL",
                     "error_type": type(exc).__name__,
-                    "error": str(exc),
+                    "error": f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__,
                 }
             )
         rows.append(row)
@@ -224,6 +225,14 @@ def validate_envelope(data: dict[str, Any]) -> None:
             raise ValueError(f"programming row classified OPEN_CALL: {row.get('source_id')}")
 
 
+def failure_diagnostics(evidence: dict[str, Any]) -> list[dict[str, Any]]:
+    """Keep bounded diagnostics if the later live gate blocks artifact upload."""
+    fields = ("source_id", "registered_url", "run_id", "fetched_at", "parser_version",
+              "http_status", "error_type", "raw_hash", "publication_effect", "publish_authorized")
+    return [{key: row.get(key) for key in fields} for row in evidence["rows"]
+            if row["fetch_status"] == "FAIL"]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", type=Path, default=REGISTRY_PATH)
@@ -242,6 +251,7 @@ def main() -> int:
                 "fetch_pass": evidence["fetch_pass"],
                 "fetch_fail": evidence["fetch_fail"],
                 "observation_states": evidence["observation_states"],
+                "failures": failure_diagnostics(evidence),
                 "out": str(args.out),
             },
             ensure_ascii=False,
