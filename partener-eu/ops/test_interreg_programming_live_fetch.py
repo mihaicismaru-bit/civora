@@ -98,6 +98,31 @@ def main():
         assert romd["publish_authorized"] is False
         assert romd["material_fact_use"] is False
 
+        assert not live.failure_diagnostics(envelope)
+
+        def unavailable(url):
+            if "interreg-rohu.eu" in url:
+                raise live.urllib.error.HTTPError(url, 403, "private response", {}, None)
+            return b"<html>short</html>", url, 200, "text/html"
+
+        try:
+            live._fetch = unavailable
+            failed = live.build_live_evidence(registry, run_id="TEST-FAIL")
+        finally:
+            live._fetch = original_fetch
+        live.validate_envelope(failed)
+        details = live.failure_diagnostics(failed)
+        assert len(details) == 2 and failed["fetch_fail"] == 2
+        by_status = {item["http_status"]: item for item in details}
+        assert by_status[403]["raw_hash"] is None
+        assert by_status[200]["raw_hash"] == live._sha256(b"<html>short</html>")
+        assert "private response" not in json.dumps(failed)
+        assert all(not row.get("normalized") for row in failed["rows"])
+        for item in details:
+            assert item["parser_version"] and item["fetched_at"] and item["registered_url"]
+            assert item["run_id"] == "TEST-FAIL"
+            assert item["publish_authorized"] is False and item["publication_effect"] == "NONE"
+
         unsafe = json.loads(json.dumps(envelope))
         unsafe["rows"][0]["normalized"]["open_call_authorized"] = True
         try:
